@@ -43,22 +43,22 @@ class DashboardController extends Controller
         $profilesCount = PowerProfile::count();
         $groupsCount = DeviceGroup::count();
 
-        return view('dashboard.index', compact(
-            'totalDevices',
-            'onlineDevices',
-            'offlineDevices',
-            'onlinePercentage',
-            'lastSync',
-            'deployments',
-            'totalDeployments',
-            'activeDeployments',
-            'succeededDeployments',
-            'failedDeployments',
-            'recentAudits',
-            'wallpapersCount',
-            'profilesCount',
-            'groupsCount'
-        ));
+        return \Inertia\Inertia::render('Dashboard/Index', [
+            'totalDevices' => $totalDevices,
+            'onlineDevices' => $onlineDevices,
+            'offlineDevices' => $offlineDevices,
+            'onlinePercentage' => $onlinePercentage,
+            'lastSync' => $lastSync,
+            'deployments' => $deployments,
+            'totalDeployments' => $totalDeployments,
+            'activeDeployments' => $activeDeployments,
+            'succeededDeployments' => $succeededDeployments,
+            'failedDeployments' => $failedDeployments,
+            'recentAudits' => $recentAudits,
+            'wallpapersCount' => $wallpapersCount,
+            'profilesCount' => $profilesCount,
+            'groupsCount' => $groupsCount,
+        ]);
     }
 
     public function triggerSync(InventoryService $inventoryService)

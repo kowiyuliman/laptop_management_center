@@ -85,9 +85,15 @@ class DeviceController extends Controller
                 'name' => "Ruangan {$key}",
                 'count' => $items->count(),
                 'online_count' => $items->where('connection_status', 'online')->count(),
-            ]);
+            ])
+            ->values();
 
-        return view('devices.index', compact('devices', 'groups', 'availableRooms'));
+        return \Inertia\Inertia::render('Devices/Index', [
+            'devices' => $devices,
+            'groups' => $groups,
+            'availableRooms' => $availableRooms,
+            'filters' => $request->only(['search', 'ip', 'mac', 'room', 'status', 'group_id', 'sort']),
+        ]);
     }
 
     public function show($id)
@@ -95,6 +101,9 @@ class DeviceController extends Controller
         $device = Device::with([
             'groups',
             'configStates',
+            'wallpaperState',
+            'powerState',
+            'screenLockState',
             'deploymentItems.deployment.wallpaper',
             'deploymentItems.deployment.powerProfile',
             'deploymentItems.attempts' => function ($q) {
@@ -102,7 +111,9 @@ class DeviceController extends Controller
             }
         ])->findOrFail($id);
 
-        return view('devices.show', compact('device'));
+        return \Inertia\Inertia::render('Devices/Show', [
+            'device' => $device,
+        ]);
     }
 }
 

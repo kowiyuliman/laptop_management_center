@@ -34,7 +34,13 @@ class WallpaperController extends Controller
             ])
             ->values();
 
-        return view('wallpapers.index', compact('wallpapers', 'groups', 'devices', 'totalDevices', 'rooms'));
+        return \Inertia\Inertia::render('Wallpapers/Index', [
+            'wallpapers' => $wallpapers,
+            'groups' => $groups,
+            'devices' => $devices,
+            'totalDevices' => $totalDevices,
+            'rooms' => $rooms,
+        ]);
     }
 
     public function store(Request $request, WallpaperService $wallpaperService)
@@ -113,7 +119,12 @@ class WallpaperController extends Controller
         $wallpapers = Wallpaper::orderBy('name')->get();
         $groups = DeviceGroup::all();
 
-        return view('wallpapers.history', compact('devices', 'wallpapers', 'groups'));
+        return \Inertia\Inertia::render('Wallpapers/History', [
+            'devices' => $devices,
+            'wallpapers' => $wallpapers,
+            'groups' => $groups,
+            'filters' => $request->only(['search', 'wallpaper_id', 'group_id']),
+        ]);
     }
 
     public function preview($id)

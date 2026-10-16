@@ -26,6 +26,8 @@ class Device extends Model
         'last_synced_at',
     ];
 
+    protected $appends = ['room_number', 'room_name'];
+
     protected function casts(): array
     {
         return [

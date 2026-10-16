@@ -35,7 +35,13 @@ class PowerProfileController extends Controller
             ->sortBy('number', SORT_NATURAL)
             ->values();
 
-        return view('power-profiles.index', compact('profiles', 'groups', 'devices', 'totalDevices', 'rooms'));
+        return \Inertia\Inertia::render('PowerProfiles/Index', [
+            'profiles' => $profiles,
+            'groups' => $groups,
+            'devices' => $devices,
+            'totalDevices' => $totalDevices,
+            'rooms' => $rooms,
+        ]);
     }
 
     public function store(Request $request, PowerProfileService $service)
