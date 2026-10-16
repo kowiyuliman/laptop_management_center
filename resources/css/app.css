@@ -10,3 +10,15 @@
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
 }
+
+/* NProgress Customization */
+#nprogress .spinner {
+    top: 18px !important;
+    right: 18px !important;
+    z-index: 40 !important;
+}
+
+#nprogress .bar {
+    background: #2563eb !important;
+    height: 3px !important;
+}

@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed } from 'vue';
 import { Link, usePage, router } from '@inertiajs/vue3';
+import ToastNotification from '@/Components/ToastNotification.vue';
 
 const props = defineProps({
     title: {
@@ -12,7 +13,17 @@ const props = defineProps({
 const page = usePage();
 const sidebarOpen = ref(false);
 const user = computed(() => page.props.auth?.user || { name: 'Administrator', role: 'super_admin' });
-const flash = computed(() => page.props.flash || {});
+
+const isLoading = ref(false);
+const isSyncing = ref(false);
+
+router.on('start', () => {
+    isLoading.value = true;
+});
+router.on('finish', () => {
+    isLoading.value = false;
+    isSyncing.value = false;
+});
 
 const isCurrent = (path) => {
     const url = page.url;
@@ -23,6 +34,7 @@ const isCurrent = (path) => {
 };
 
 const triggerSync = () => {
+    isSyncing.value = true;
     router.post('/dashboard/sync');
 };
 
@@ -221,7 +233,7 @@ const logout = () => {
                     <button 
                         @click="logout" 
                         title="Keluar / Logout"
-                        class="rounded-lg p-1.5 text-slate-400 hover:bg-rose-500/10 hover:text-rose-400 transition"
+                        class="rounded-lg p-1.5 text-slate-400 hover:bg-rose-500/10 hover:text-rose-400 transition cursor-pointer"
                     >
                         <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
@@ -238,7 +250,7 @@ const logout = () => {
                 <div class="flex items-center gap-4">
                     <button 
                         @click="sidebarOpen = true" 
-                        class="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 lg:hidden"
+                        class="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 lg:hidden cursor-pointer"
                     >
                         <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
@@ -250,20 +262,44 @@ const logout = () => {
                     </div>
                 </div>
 
-                <div class="flex items-center gap-3">
+                <!-- Right Cluster (Shifted to Left to prevent overlapping with spinner / corner notifications) -->
+                <div class="flex items-center gap-3 mr-4 sm:mr-12">
+                    <!-- Dynamic Responsive Loading Badge -->
+                    <Transition
+                        enter-active-class="transition duration-200 ease-out"
+                        enter-from-class="opacity-0 scale-95"
+                        enter-to-class="opacity-100 scale-100"
+                        leave-active-class="transition duration-150 ease-in"
+                        leave-from-class="opacity-100 scale-100"
+                        leave-to-class="opacity-0 scale-95"
+                    >
+                        <div 
+                            v-if="isLoading" 
+                            class="flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50/90 px-2.5 py-1 text-xs font-semibold text-blue-700 shadow-2xs"
+                        >
+                            <svg class="h-3.5 w-3.5 animate-spin text-blue-600" fill="none" viewBox="0 0 24 24">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+                            </svg>
+                            <span class="hidden sm:inline">Memuat...</span>
+                        </div>
+                    </Transition>
+
                     <!-- Sync MeshCentral Button -->
                     <button 
                         @click="triggerSync" 
-                        class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
+                        :disabled="isSyncing"
+                        class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                     >
-                        <svg class="h-3.5 w-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg :class="['h-3.5 w-3.5 text-slate-500', isSyncing ? 'animate-spin text-blue-600' : '']" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                         </svg>
-                        <span>Sync MeshCentral</span>
+                        <span>{{ isSyncing ? 'Menyinkronkan...' : 'Sync MeshCentral' }}</span>
                     </button>
 
                     <div class="hidden sm:block h-4 w-px bg-slate-200"></div>
 
+                    <!-- Transport Status Badge -->
                     <div class="hidden sm:flex items-center gap-1.5 text-xs text-slate-500">
                         <span>Transport:</span>
                         <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-emerald-100 text-emerald-800">
@@ -273,20 +309,8 @@ const logout = () => {
                 </div>
             </header>
 
-            <!-- Flash Alert Messages -->
-            <div v-if="flash.success" class="mx-6 mt-4 flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs font-semibold text-emerald-800 shadow-2xs">
-                <svg class="h-4.5 w-4.5 shrink-0 text-emerald-600" fill="currentColor" viewBox="0 0 20 20">
-                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
-                </svg>
-                <span class="flex-1">{{ flash.success }}</span>
-            </div>
-
-            <div v-if="flash.error" class="mx-6 mt-4 flex items-center gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs font-semibold text-rose-800 shadow-2xs">
-                <svg class="h-4.5 w-4.5 shrink-0 text-rose-600" fill="currentColor" viewBox="0 0 20 20">
-                    <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
-                </svg>
-                <span class="flex-1">{{ flash.error }}</span>
-            </div>
+            <!-- Dynamic 5-Second Toast Notification (Pojok Kanan Atas) -->
+            <ToastNotification />
 
             <!-- Page Body Slot -->
             <main class="flex-1 overflow-y-auto p-6 md:p-8">
@@ -295,4 +319,3 @@ const logout = () => {
         </div>
     </div>
 </template>
-
