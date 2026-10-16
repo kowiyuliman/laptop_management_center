@@ -16,6 +16,8 @@ const user = computed(() => page.props.auth?.user || { name: 'Administrator', ro
 
 const isLoading = ref(false);
 const isSyncing = ref(false);
+const showLogoutModal = ref(false);
+const isLoggingOut = ref(false);
 
 router.on('start', () => {
     isLoading.value = true;
@@ -38,8 +40,18 @@ const triggerSync = () => {
     router.post('/dashboard/sync');
 };
 
-const logout = () => {
-    router.post('/logout');
+const openLogoutModal = () => {
+    showLogoutModal.value = true;
+};
+
+const confirmLogout = () => {
+    isLoggingOut.value = true;
+    router.post('/logout', {}, {
+        onFinish: () => {
+            isLoggingOut.value = false;
+            showLogoutModal.value = false;
+        }
+    });
 };
 </script>
 
@@ -214,6 +226,22 @@ const logout = () => {
                     </svg>
                     <span>Audit & Reports</span>
                 </Link>
+
+                <!-- Group: Sistem & Logout -->
+                <div class="px-3 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Sesi Sistem
+                </div>
+
+                <button 
+                    type="button"
+                    @click="openLogoutModal" 
+                    class="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 font-medium text-rose-300 hover:bg-rose-500/15 hover:text-rose-200 transition cursor-pointer text-left"
+                >
+                    <svg class="h-4.5 w-4.5 shrink-0 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                    </svg>
+                    <span>Keluar / Logout</span>
+                </button>
             </nav>
 
             <!-- User Profile & Logout in Sidebar Footer -->
@@ -229,7 +257,7 @@ const logout = () => {
                         </div>
                     </div>
                     <button 
-                        @click="logout" 
+                        @click="openLogoutModal" 
                         title="Keluar / Logout"
                         class="rounded-lg p-1.5 text-slate-400 hover:bg-rose-500/10 hover:text-rose-400 transition cursor-pointer"
                     >
@@ -321,5 +349,61 @@ const logout = () => {
                 <slot />
             </main>
         </div>
+
+        <!-- Exit / Logout Confirmation Modal -->
+        <Teleport to="body">
+            <Transition
+                enter-active-class="transition duration-200 ease-out"
+                enter-from-class="opacity-0"
+                enter-to-class="opacity-100"
+                leave-active-class="transition duration-150 ease-in"
+                leave-from-class="opacity-100"
+                leave-to-class="opacity-0"
+            >
+                <div 
+                    v-if="showLogoutModal" 
+                    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+                    @click.self="showLogoutModal = false"
+                >
+                    <div class="w-full max-w-sm overflow-hidden rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl space-y-4 text-center">
+                        <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-600">
+                            <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                            </svg>
+                        </div>
+
+                        <div>
+                            <h3 class="text-base font-bold text-slate-900">Konfirmasi Keluar (Logout)</h3>
+                            <p class="mt-1 text-xs text-slate-500 leading-relaxed">
+                                Apakah Anda yakin ingin mengakhiri sesi administrator ini dan keluar dari Laptop Management Center?
+                            </p>
+                        </div>
+
+                        <div class="flex items-center gap-3 pt-2">
+                            <button
+                                type="button"
+                                @click="showLogoutModal = false"
+                                :disabled="isLoggingOut"
+                                class="flex-1 cursor-pointer rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+                            >
+                                Batal
+                            </button>
+                            <button
+                                type="button"
+                                @click="confirmLogout"
+                                :disabled="isLoggingOut"
+                                class="flex-1 cursor-pointer flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition hover:bg-rose-500 disabled:opacity-50"
+                            >
+                                <svg v-if="isLoggingOut" class="h-3.5 w-3.5 animate-spin text-white" fill="none" viewBox="0 0 24 24">
+                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+                                </svg>
+                                <span>{{ isLoggingOut ? 'Mengeluarkan...' : 'Ya, Keluar' }}</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </Transition>
+        </Teleport>
     </div>
 </template>
