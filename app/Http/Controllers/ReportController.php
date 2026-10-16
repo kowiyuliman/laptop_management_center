@@ -6,11 +6,13 @@ use App\Models\AuditLog;
 use App\Models\Deployment;
 use App\Models\Device;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request): Response
     {
         $query = AuditLog::with('user');
 
@@ -20,7 +22,12 @@ class ReportController extends Controller
 
         $logs = $query->orderBy('id', 'desc')->paginate(30)->withQueryString();
 
-        return view('reports.index', compact('logs'));
+        return Inertia::render('Reports/Index', [
+            'logs' => $logs,
+            'filters' => [
+                'action' => $request->input('action', ''),
+            ],
+        ]);
     }
 
     public function exportDevicesCsv(): StreamedResponse
@@ -117,4 +124,3 @@ class ReportController extends Controller
         }, 200, $headers);
     }
 }
-

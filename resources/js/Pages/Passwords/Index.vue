@@ -838,3 +838,4 @@ const formatDate = (dateStr) => {
         </div>
     </AuthenticatedLayout>
 </template>
+

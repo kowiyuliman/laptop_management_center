@@ -26,6 +26,14 @@ class Deployment extends Model
         'finished_at',
     ];
 
+    protected $appends = [
+        'target_count',
+        'succeeded_count',
+        'failed_count',
+        'pending_count',
+        'success_rate',
+    ];
+
     protected function casts(): array
     {
         return [
@@ -63,21 +71,33 @@ class Deployment extends Model
 
     public function getTargetCountAttribute(): int
     {
+        if (array_key_exists('target_count', $this->attributes)) {
+            return (int) $this->attributes['target_count'];
+        }
         return $this->items()->count();
     }
 
     public function getSucceededCountAttribute(): int
     {
+        if (array_key_exists('succeeded_count', $this->attributes)) {
+            return (int) $this->attributes['succeeded_count'];
+        }
         return $this->items()->where('status', 'succeeded')->count();
     }
 
     public function getFailedCountAttribute(): int
     {
+        if (array_key_exists('failed_count', $this->attributes)) {
+            return (int) $this->attributes['failed_count'];
+        }
         return $this->items()->where('status', 'failed')->count();
     }
 
     public function getPendingCountAttribute(): int
     {
+        if (array_key_exists('pending_count', $this->attributes)) {
+            return (int) $this->attributes['pending_count'];
+        }
         return $this->items()->whereIn('status', ['pending', 'running'])->count();
     }
 

@@ -6,19 +6,29 @@ use App\Models\Deployment;
 use App\Models\DeploymentItem;
 use App\Services\DeploymentService;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class DeploymentController extends Controller
 {
-    public function index()
+    public function index(): Response
     {
-        $deployments = Deployment::with(['wallpaper', 'powerProfile', 'creator', 'items'])
+        $deployments = Deployment::with(['wallpaper', 'powerProfile', 'creator'])
+            ->withCount([
+                'items as target_count',
+                'items as succeeded_count' => fn ($q) => $q->where('status', 'succeeded'),
+                'items as failed_count' => fn ($q) => $q->where('status', 'failed'),
+                'items as pending_count' => fn ($q) => $q->whereIn('status', ['pending', 'running']),
+            ])
             ->orderBy('id', 'desc')
             ->paginate(15);
 
-        return view('deployments.index', compact('deployments'));
+        return Inertia::render('Deployments/Index', [
+            'deployments' => $deployments,
+        ]);
     }
 
-    public function show(Request $request, $id)
+    public function show(Request $request, $id): Response
     {
         $deployment = Deployment::with(['wallpaper', 'powerProfile', 'creator'])->findOrFail($id);
 
@@ -45,7 +55,15 @@ class DeploymentController extends Controller
             'pending' => $deployment->items()->whereIn('status', ['pending', 'running'])->count(),
         ];
 
-        return view('deployments.show', compact('deployment', 'items', 'stats'));
+        return Inertia::render('Deployments/Show', [
+            'deployment' => $deployment,
+            'items' => $items,
+            'stats' => $stats,
+            'filters' => [
+                'status' => $request->input('status', ''),
+                'search' => $request->input('search', ''),
+            ],
+        ]);
     }
 
     public function retry($id, DeploymentService $deploymentService)
@@ -69,4 +87,3 @@ class DeploymentController extends Controller
         return back()->with('success', "Antrean diproses. Sisa antrean di server: {$remaining}.");
     }
 }
-
