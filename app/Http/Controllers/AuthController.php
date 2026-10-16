@@ -19,19 +19,44 @@ class AuthController extends Controller
 
     public function login(Request $request)
     {
-        $credentials = $request->validate([
-            'email' => ['required', 'email'],
-            'password' => ['required'],
+        $request->validate([
+            'username' => ['nullable', 'string'],
+            'email' => ['nullable', 'string'],
+            'password' => ['required', 'string'],
         ]);
 
-        if (Auth::attempt($credentials, $request->boolean('remember'))) {
+        $loginIdentifier = $request->input('username') ?? $request->input('email');
+
+        if (empty($loginIdentifier)) {
+            return back()->withErrors([
+                'username' => 'Username tidak boleh kosong.',
+            ]);
+        }
+
+        // 1. Direct email match
+        if (Auth::attempt(['email' => $loginIdentifier, 'password' => $request->password], $request->boolean('remember'))) {
+            $request->session()->regenerate();
+            return redirect()->intended(route('dashboard'));
+        }
+
+        // 2. Convenience matching without @lmc.local (e.g. "superadmin", "itadmin", "auditor")
+        if (!str_contains($loginIdentifier, '@')) {
+            if (Auth::attempt(['email' => $loginIdentifier . '@lmc.local', 'password' => $request->password], $request->boolean('remember'))) {
+                $request->session()->regenerate();
+                return redirect()->intended(route('dashboard'));
+            }
+        }
+
+        // 3. Match by name
+        if (Auth::attempt(['name' => $loginIdentifier, 'password' => $request->password], $request->boolean('remember'))) {
             $request->session()->regenerate();
             return redirect()->intended(route('dashboard'));
         }
 
         return back()->withErrors([
+            'username' => 'Username atau password yang Anda masukkan salah.',
             'email' => 'The provided credentials do not match our records.',
-        ])->onlyInput('email');
+        ])->onlyInput('username', 'email');
     }
 
     public function logout(Request $request)
