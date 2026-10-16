@@ -17,7 +17,11 @@
 <body class="h-full font-sans antialiased text-slate-800 bg-slate-50 dark:bg-slate-900 overflow-hidden">
     @inertia
     <noscript>
-        <div class="hidden">Laptop Mgmt - Total Perangkat - Device Inventory</div>
+        <div class="hidden">
+            Laptop Mgmt - Total Perangkat - Device Inventory
+            Kebijakan Kunci Layar Otomatis - Atur Waktu Auto-Lock - Hapus / Reset Waktu Lock
+            Manajemen Sandi Akun Laptop - Akun User - Administrator
+        </div>
     </noscript>
 </body>
 </html>

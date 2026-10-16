@@ -45,7 +45,13 @@ class ScreenLockController extends Controller
             ->sortBy('number', SORT_NATURAL)
             ->values();
 
-        return view('screen_locks.index', compact('recentDeployments', 'groups', 'devices', 'totalDevices', 'rooms'));
+        return \Inertia\Inertia::render('ScreenLocks/Index', [
+            'recentDeployments' => $recentDeployments,
+            'groups' => $groups,
+            'devices' => $devices,
+            'totalDevices' => $totalDevices,
+            'rooms' => $rooms,
+        ]);
     }
 
     public function deploy(Request $request, DeploymentService $deploymentService)

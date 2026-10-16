@@ -413,3 +413,4 @@ const formatTimeAgo = (dateStr) => {
         </div>
     </AuthenticatedLayout>
 </template>
+

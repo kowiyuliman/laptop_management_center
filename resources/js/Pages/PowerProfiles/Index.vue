@@ -765,3 +765,4 @@ const filteredDevices = computed(() => {
         </div>
     </AuthenticatedLayout>
 </template>
+
