@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sign In — Laptop Management Center</title>
+    <link rel="icon" type="image/png" href="/images/logo.png">
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="h-full flex items-center justify-center p-6 bg-radial from-slate-900 via-slate-950 to-black">
@@ -11,8 +12,8 @@
     <div class="w-full max-w-md">
         <!-- Logo & Header -->
         <div class="text-center mb-8">
-            <div class="inline-flex w-14 h-14 rounded-2xl bg-blue-600 items-center justify-center text-white shadow-xl shadow-blue-500/30 mb-4">
-                <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+            <div class="inline-flex w-16 h-16 rounded-2xl bg-slate-800/90 border border-slate-700/80 items-center justify-center p-2.5 shadow-xl shadow-blue-500/20 mb-4 overflow-hidden">
+                <img src="/images/logo.png" alt="Laptop Management Center" class="w-full h-full object-contain">
             </div>
             <h1 class="text-2xl font-bold text-white tracking-tight">Laptop Management Center</h1>
             <p class="text-sm text-slate-400 mt-1">Enterprise Configuration & Remote Deployment</p>

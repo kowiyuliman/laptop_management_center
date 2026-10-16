@@ -60,19 +60,17 @@ const logout = () => {
             ]"
         >
             <!-- Brand Header -->
-            <div class="flex h-16 items-center gap-3 border-b border-slate-800/80 bg-slate-950/60 px-6">
-                <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white font-bold shadow-md shadow-blue-500/20">
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                    </svg>
+            <div class="flex h-16 items-center gap-3 border-b border-slate-800/80 bg-slate-950/60 px-5">
+                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 border border-white/15 p-1.5 shadow-sm shrink-0 overflow-hidden">
+                    <img src="/images/logo.png" alt="LMC Logo" class="h-full w-full object-contain" />
                 </div>
                 <div class="min-w-0 flex-1">
-                    <h1 class="text-sm font-semibold tracking-wide text-white leading-tight">Laptop Mgmt</h1>
-                    <p class="text-[11px] font-medium text-slate-400">Management Center</p>
+                    <h1 class="text-base font-black tracking-wider text-white leading-tight">LMC</h1>
+                    <p class="text-[10px] font-medium text-slate-400 tracking-wide">Laptop Management Center</p>
                 </div>
                 <button 
                     @click="sidebarOpen = false" 
-                    class="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white lg:hidden"
+                    class="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white lg:hidden cursor-pointer"
                 >
                     <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -247,7 +245,7 @@ const logout = () => {
         <div class="flex flex-1 flex-col overflow-hidden bg-slate-50">
             <!-- Top App Bar (TailAdmin Header) -->
             <header class="flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-6 shadow-2xs">
-                <div class="flex items-center gap-4">
+                <div class="flex items-center gap-3">
                     <button 
                         @click="sidebarOpen = true" 
                         class="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 lg:hidden cursor-pointer"
@@ -256,6 +254,12 @@ const logout = () => {
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
                         </svg>
                     </button>
+
+                    <div class="flex items-center gap-2 lg:hidden">
+                        <img src="/images/logo.png" alt="LMC Logo" class="h-6 w-6 object-contain" />
+                        <span class="text-xs font-bold text-slate-900 tracking-wider">LMC</span>
+                        <span class="text-slate-300">/</span>
+                    </div>
 
                     <div>
                         <h2 class="text-base font-bold tracking-tight text-slate-900">{{ title }}</h2>
