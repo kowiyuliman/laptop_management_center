@@ -14,7 +14,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @inertiaHead
 </head>
-<body class="h-full font-sans antialiased text-slate-800 bg-slate-50 dark:bg-slate-900 overflow-hidden">
+<body class="h-full font-sans antialiased text-slate-800 bg-slate-50 overflow-hidden">
     @inertia
     <noscript>
         <div class="hidden">

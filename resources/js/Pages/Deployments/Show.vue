@@ -109,7 +109,7 @@ function triggerRetry() {
                 <div class="flex items-center gap-4">
                     <Link
                         href="/deployments"
-                        class="rounded-xl border border-slate-200 bg-white p-2 text-slate-500 shadow-xs transition hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400 dark:hover:text-white"
+                        class="rounded-xl border border-slate-200 bg-white p-2 text-slate-500 shadow-xs transition hover:text-slate-900"
                     >
                         <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
@@ -117,33 +117,33 @@ function triggerRetry() {
                     </Link>
                     <div>
                         <div class="flex items-center gap-3">
-                            <h1 class="text-xl font-bold text-slate-900 dark:text-white">
+                            <h1 class="text-xl font-bold text-slate-900">
                                 {{ deployment.title || ('Deployment #' + deployment.id) }}
                             </h1>
                             <span
                                 :class="[
                                     'px-2.5 py-0.5 rounded-full text-xs font-bold uppercase',
-                                    deployment.status === 'succeeded' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300' :
-                                    deployment.status === 'failed' ? 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300' :
-                                    deployment.status === 'partial' ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' :
-                                    deployment.status === 'cancelled' ? 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-400' :
-                                    deployment.status === 'running' ? 'bg-blue-100 text-blue-800 animate-pulse dark:bg-blue-900/40 dark:text-blue-300' :
-                                    'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                                    deployment.status === 'succeeded' ? 'bg-emerald-100 text-emerald-800' :
+                                    deployment.status === 'failed' ? 'bg-rose-100 text-rose-800' :
+                                    deployment.status === 'partial' ? 'bg-amber-100 text-amber-800' :
+                                    deployment.status === 'cancelled' ? 'bg-slate-200 text-slate-700' :
+                                    deployment.status === 'running' ? 'bg-blue-100 text-blue-800 animate-pulse' :
+                                    'bg-slate-100 text-slate-700'
                                 ]"
                             >
                                 {{ deployment.status }}
                             </span>
                         </div>
-                        <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                        <p class="mt-0.5 text-xs text-slate-500">
                             Dibuat: {{ formatDateTime(deployment.created_at) }} oleh <strong>{{ deployment.creator?.name || 'Admin' }}</strong>
                             <template v-if="deployment.wallpaper">
                                 · Wallpaper: <strong>{{ deployment.wallpaper.name }}</strong>
                                 <span
                                     :class="[
                                         'ml-1.5 inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold',
-                                        deployment.payload?.apply_to === 'lockscreen' ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' :
-                                        deployment.payload?.apply_to === 'both' ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300' :
-                                        'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300'
+                                        deployment.payload?.apply_to === 'lockscreen' ? 'bg-amber-100 text-amber-800' :
+                                        deployment.payload?.apply_to === 'both' ? 'bg-indigo-100 text-indigo-800' :
+                                        'bg-blue-100 text-blue-800'
                                     ]"
                                 >
                                     {{
@@ -170,9 +170,9 @@ function triggerRetry() {
                     <!-- Export CSV Link -->
                     <a
                         :href="'/reports/export-deployment/' + deployment.id"
-                        class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                        class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50"
                     >
-                        <svg class="h-4 w-4 text-slate-500 dark:text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg class="h-4 w-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                         </svg>
                         <span>Export CSV</span>
@@ -222,7 +222,7 @@ function triggerRetry() {
             <!-- Status Feedback Notifications Banner -->
             <div
                 v-if="deployment.status === 'succeeded'"
-                class="flex items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-900 shadow-xs dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-200"
+                class="flex items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-900 shadow-xs"
             >
                 <div class="flex items-center gap-3">
                     <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500 text-white shadow-xs">
@@ -231,22 +231,22 @@ function triggerRetry() {
                         </svg>
                     </div>
                     <div>
-                        <h4 class="text-sm font-bold text-emerald-950 dark:text-emerald-100">
+                        <h4 class="text-sm font-bold text-emerald-950">
                             Deployment Berhasil 100%!
                         </h4>
-                        <p class="text-xs text-emerald-700 dark:text-emerald-300">
+                        <p class="text-xs text-emerald-700">
                             Semua {{ stats.succeeded }} laptop target telah sukses menerima dan menerapkan konfigurasi tanpa ada kegagalan.
                         </p>
                     </div>
                 </div>
-                <span class="rounded-full bg-emerald-200/80 px-3 py-1 text-xs font-extrabold uppercase text-emerald-800 dark:bg-emerald-900/80 dark:text-emerald-200">
+                <span class="rounded-full bg-emerald-200/80 px-3 py-1 text-xs font-extrabold uppercase text-emerald-800">
                     Sukses
                 </span>
             </div>
 
             <div
                 v-else-if="deployment.status === 'failed'"
-                class="flex items-center justify-between rounded-2xl border border-rose-200 bg-rose-50 p-4 text-rose-900 shadow-xs dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200"
+                class="flex items-center justify-between rounded-2xl border border-rose-200 bg-rose-50 p-4 text-rose-900 shadow-xs"
             >
                 <div class="flex items-center gap-3">
                     <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-500 text-white shadow-xs">
@@ -255,22 +255,22 @@ function triggerRetry() {
                         </svg>
                     </div>
                     <div>
-                        <h4 class="text-sm font-bold text-rose-950 dark:text-rose-100">
+                        <h4 class="text-sm font-bold text-rose-950">
                             Deployment Mengalami Kegagalan
                         </h4>
-                        <p class="text-xs text-rose-700 dark:text-rose-300">
+                        <p class="text-xs text-rose-700">
                             Terdapat {{ stats.failed + stats.offline }} laptop yang tidak berhasil. Periksa rincian pesan error pada tabel atau gunakan tombol Coba Ulang di atas.
                         </p>
                     </div>
                 </div>
-                <span class="rounded-full bg-rose-200/80 px-3 py-1 text-xs font-extrabold uppercase text-rose-800 dark:bg-rose-900/80 dark:text-rose-200">
+                <span class="rounded-full bg-rose-200/80 px-3 py-1 text-xs font-extrabold uppercase text-rose-800">
                     Gagal
                 </span>
             </div>
 
             <div
                 v-else-if="deployment.status === 'partial'"
-                class="flex items-center justify-between rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900 shadow-xs dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200"
+                class="flex items-center justify-between rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900 shadow-xs"
             >
                 <div class="flex items-center gap-3">
                     <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white shadow-xs">
@@ -279,22 +279,22 @@ function triggerRetry() {
                         </svg>
                     </div>
                     <div>
-                        <h4 class="text-sm font-bold text-amber-950 dark:text-amber-100">
+                        <h4 class="text-sm font-bold text-amber-950">
                             Deployment Sebagian Selesai
                         </h4>
-                        <p class="text-xs text-amber-700 dark:text-amber-300">
+                        <p class="text-xs text-amber-700">
                             {{ stats.succeeded }} laptop berhasil, namun {{ stats.failed + stats.offline }} laptop gagal/offline. Anda dapat mencoba ulang kapan saja.
                         </p>
                     </div>
                 </div>
-                <span class="rounded-full bg-amber-200/80 px-3 py-1 text-xs font-extrabold uppercase text-amber-800 dark:bg-amber-900/80 dark:text-amber-200">
+                <span class="rounded-full bg-amber-200/80 px-3 py-1 text-xs font-extrabold uppercase text-amber-800">
                     Sebagian
                 </span>
             </div>
 
             <div
                 v-else-if="deployment.status === 'cancelled'"
-                class="flex items-center justify-between rounded-2xl border border-slate-300 bg-slate-100 p-4 text-slate-800 shadow-xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                class="flex items-center justify-between rounded-2xl border border-slate-300 bg-slate-100 p-4 text-slate-800 shadow-xs"
             >
                 <div class="flex items-center gap-3">
                     <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-500 text-white shadow-xs">
@@ -303,22 +303,22 @@ function triggerRetry() {
                         </svg>
                     </div>
                     <div>
-                        <h4 class="text-sm font-bold text-slate-900 dark:text-white">
+                        <h4 class="text-sm font-bold text-slate-900">
                             Deployment Dibatalkan
                         </h4>
-                        <p class="text-xs text-slate-600 dark:text-slate-400">
+                        <p class="text-xs text-slate-600">
                             Proses deployment telah dibatalkan oleh administrator. Perangkat yang belum dieksekusi ditandai 'cancelled'.
                         </p>
                     </div>
                 </div>
-                <span class="rounded-full bg-slate-200 px-3 py-1 text-xs font-extrabold uppercase text-slate-700 dark:bg-slate-700 dark:text-slate-300">
+                <span class="rounded-full bg-slate-200 px-3 py-1 text-xs font-extrabold uppercase text-slate-700">
                     Dibatalkan
                 </span>
             </div>
 
             <div
                 v-else-if="['queued', 'running'].includes(deployment.status)"
-                class="flex items-center justify-between rounded-2xl border border-blue-200 bg-blue-50 p-4 text-blue-900 shadow-xs dark:border-blue-900/50 dark:bg-blue-950/40 dark:text-blue-200"
+                class="flex items-center justify-between rounded-2xl border border-blue-200 bg-blue-50 p-4 text-blue-900 shadow-xs"
             >
                 <div class="flex items-center gap-3">
                     <div class="flex h-10 w-10 shrink-0 animate-spin items-center justify-center rounded-xl bg-blue-500 text-white shadow-xs">
@@ -327,27 +327,27 @@ function triggerRetry() {
                         </svg>
                     </div>
                     <div>
-                        <h4 class="text-sm font-bold text-blue-950 dark:text-blue-100">
+                        <h4 class="text-sm font-bold text-blue-950">
                             Deployment Sedang Diproses ({{ stats.pending }} antrean aktif)...
                         </h4>
-                        <p class="text-xs text-blue-700 dark:text-blue-300">
+                        <p class="text-xs text-blue-700">
                             Halaman ini otomatis diperbarui setiap 5 detik secara live hingga seluruh laptop selesai diproses.
                         </p>
                     </div>
                 </div>
-                <span class="animate-pulse rounded-full bg-blue-200/80 px-3 py-1 text-xs font-extrabold uppercase text-blue-800 dark:bg-blue-900/80 dark:text-blue-200">
+                <span class="animate-pulse rounded-full bg-blue-200/80 px-3 py-1 text-xs font-extrabold uppercase text-blue-800">
                     Running
                 </span>
             </div>
 
             <!-- Progress Overview Panel -->
-            <div class="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-                <div class="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-300">
+            <div class="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
+                <div class="flex items-center justify-between text-xs font-semibold text-slate-700">
                     <span>Overall Execution Progress: <strong>{{ deployment.success_rate }}% Succeeded</strong></span>
                     <span>{{ stats.succeeded }} dari {{ stats.total }} Perangkat Selesai</span>
                 </div>
 
-                <div class="flex h-3 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                <div class="flex h-3 w-full overflow-hidden rounded-full bg-slate-100">
                     <div
                         class="h-full bg-emerald-500 transition-all duration-500"
                         :style="{ width: (stats.total > 0 ? (stats.succeeded / stats.total) * 100 : 0) + '%' }"
@@ -376,87 +376,87 @@ function triggerRetry() {
                         @click="filterByStatus('')"
                         type="button"
                         :class="[
-                            'p-3 rounded-xl border text-center transition',
+                            'p-3 rounded-xl border text-center transition cursor-pointer',
                             !filters?.status 
-                                ? 'border-blue-500 bg-blue-50/50 dark:border-blue-500/80 dark:bg-blue-950/40' 
-                                : 'border-slate-200 bg-slate-50/50 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-800/40 dark:hover:bg-slate-800'
+                                ? 'border-blue-500 bg-blue-50/50' 
+                                : 'border-slate-200 bg-slate-50/50 hover:bg-slate-50'
                         ]"
                     >
-                        <span class="block text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500">Total Target</span>
-                        <span class="mt-1 block text-xl font-extrabold text-slate-900 dark:text-white">{{ stats.total }}</span>
+                        <span class="block text-[10px] font-bold uppercase text-slate-400">Total Target</span>
+                        <span class="mt-1 block text-xl font-extrabold text-slate-900">{{ stats.total }}</span>
                     </button>
 
                     <button
                         @click="filterByStatus('succeeded')"
                         type="button"
                         :class="[
-                            'p-3 rounded-xl border text-center transition',
+                            'p-3 rounded-xl border text-center transition cursor-pointer',
                             filters?.status === 'succeeded' 
-                                ? 'border-emerald-500 bg-emerald-100/50 dark:border-emerald-500/80 dark:bg-emerald-950/60' 
-                                : 'border-emerald-200 bg-emerald-50/40 hover:bg-emerald-50 dark:border-emerald-900/40 dark:bg-emerald-950/20 dark:hover:bg-emerald-950/40'
+                                ? 'border-emerald-500 bg-emerald-100/50' 
+                                : 'border-emerald-200 bg-emerald-50/40 hover:bg-emerald-50'
                         ]"
                     >
-                        <span class="block text-[10px] font-bold uppercase text-emerald-600 dark:text-emerald-400">Berhasil</span>
-                        <span class="mt-1 block text-xl font-extrabold text-emerald-700 dark:text-emerald-300">{{ stats.succeeded }}</span>
+                        <span class="block text-[10px] font-bold uppercase text-emerald-600">Berhasil</span>
+                        <span class="mt-1 block text-xl font-extrabold text-emerald-700">{{ stats.succeeded }}</span>
                     </button>
 
                     <button
                         @click="filterByStatus('failed')"
                         type="button"
                         :class="[
-                            'p-3 rounded-xl border text-center transition',
+                            'p-3 rounded-xl border text-center transition cursor-pointer',
                             filters?.status === 'failed' 
-                                ? 'border-rose-500 bg-rose-100/50 dark:border-rose-500/80 dark:bg-rose-950/60' 
-                                : 'border-rose-200 bg-rose-50/40 hover:bg-rose-50 dark:border-rose-900/40 dark:bg-rose-950/20 dark:hover:bg-rose-950/40'
+                                ? 'border-rose-500 bg-rose-100/50' 
+                                : 'border-rose-200 bg-rose-50/40 hover:bg-rose-50'
                         ]"
                     >
-                        <span class="block text-[10px] font-bold uppercase text-rose-600 dark:text-rose-400">Gagal Eksekusi</span>
-                        <span class="mt-1 block text-xl font-extrabold text-rose-700 dark:text-rose-300">{{ stats.failed }}</span>
+                        <span class="block text-[10px] font-bold uppercase text-rose-600">Gagal Eksekusi</span>
+                        <span class="mt-1 block text-xl font-extrabold text-rose-700">{{ stats.failed }}</span>
                     </button>
 
                     <button
                         @click="filterByStatus('offline')"
                         type="button"
                         :class="[
-                            'p-3 rounded-xl border text-center transition',
+                            'p-3 rounded-xl border text-center transition cursor-pointer',
                             filters?.status === 'offline' 
-                                ? 'border-slate-500 bg-slate-200 dark:border-slate-500 dark:bg-slate-700' 
-                                : 'border-slate-300 bg-slate-100 hover:bg-slate-200/60 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700'
+                                ? 'border-slate-500 bg-slate-200' 
+                                : 'border-slate-300 bg-slate-100 hover:bg-slate-200/60'
                         ]"
                     >
-                        <span class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-400">Perangkat Offline</span>
-                        <span class="mt-1 block text-xl font-extrabold text-slate-800 dark:text-slate-200">{{ stats.offline }}</span>
+                        <span class="block text-[10px] font-bold uppercase text-slate-600">Perangkat Offline</span>
+                        <span class="mt-1 block text-xl font-extrabold text-slate-800">{{ stats.offline }}</span>
                     </button>
 
                     <button
                         @click="filterByStatus('pending')"
                         type="button"
                         :class="[
-                            'p-3 rounded-xl border text-center transition',
+                            'p-3 rounded-xl border text-center transition cursor-pointer',
                             filters?.status === 'pending' 
-                                ? 'border-blue-500 bg-blue-100/50 dark:border-blue-500/80 dark:bg-blue-950/60' 
-                                : 'border-blue-200 bg-blue-50/40 hover:bg-blue-50 dark:border-blue-900/40 dark:bg-blue-950/20 dark:hover:bg-blue-950/40'
+                                ? 'border-blue-500 bg-blue-100/50' 
+                                : 'border-blue-200 bg-blue-50/40 hover:bg-blue-50'
                         ]"
                     >
-                        <span class="block text-[10px] font-bold uppercase text-blue-600 dark:text-blue-400">Antrean / Proses</span>
-                        <span class="mt-1 block text-xl font-extrabold text-blue-700 dark:text-blue-300">{{ stats.pending }}</span>
+                        <span class="block text-[10px] font-bold uppercase text-blue-600">Antrean / Proses</span>
+                        <span class="mt-1 block text-xl font-extrabold text-blue-700">{{ stats.pending }}</span>
                     </button>
                 </div>
             </div>
 
             <!-- Target Devices Table -->
-            <div class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-                <div class="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
+            <div class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
+                <div class="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between">
                     <div class="flex items-center gap-2">
-                        <h3 class="text-sm font-bold text-slate-900 dark:text-white">
+                        <h3 class="text-sm font-bold text-slate-900">
                             Status Rinci Perangkat Target
                         </h3>
                         <span
                             v-if="filters?.status"
-                            class="inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700 dark:bg-blue-950/40 dark:text-blue-300"
+                            class="inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700"
                         >
                             Status: {{ filters.status }}
-                            <button @click="filterByStatus('')" class="hover:text-blue-900 dark:hover:text-white">&times;</button>
+                            <button @click="filterByStatus('')" class="cursor-pointer hover:text-blue-900">&times;</button>
                         </span>
                     </div>
 
@@ -466,12 +466,12 @@ function triggerRetry() {
                                 v-model="searchQuery"
                                 type="text"
                                 placeholder="Cari hostname / IP..."
-                                class="rounded-xl border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-hidden dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:border-blue-400"
+                                class="rounded-xl border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-hidden"
                             />
                         </div>
                         <button
                             type="submit"
-                            class="rounded-xl bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600"
+                            class="cursor-pointer rounded-xl bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-700"
                         >
                             Cari
                         </button>
@@ -481,7 +481,7 @@ function triggerRetry() {
                 <div class="overflow-x-auto">
                     <table class="w-full border-collapse text-left text-xs">
                         <thead>
-                            <tr class="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
+                            <tr class="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                                 <th class="py-3 px-6">Laptop / Hostname</th>
                                 <th class="py-3 px-6">IP Address</th>
                                 <th class="py-3 px-6">Status Eksekusi</th>
@@ -491,25 +491,25 @@ function triggerRetry() {
                                 <th class="py-3 px-6">Pesan / Hasil Error</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                        <tbody class="divide-y divide-slate-100">
                             <tr
                                 v-for="item in items.data"
                                 :key="item.id"
-                                class="transition hover:bg-slate-50/60 dark:hover:bg-slate-800/40"
+                                class="transition hover:bg-slate-50/60"
                             >
                                 <td class="py-3 px-6">
                                     <Link
                                         :href="'/devices/' + item.device_id"
-                                        class="font-bold text-slate-900 hover:text-blue-600 dark:text-white dark:hover:text-blue-400"
+                                        class="font-bold text-slate-900 hover:text-blue-600"
                                     >
                                         {{ item.device?.hostname || ('Device #' + item.device_id) }}
                                     </Link>
-                                    <div class="font-mono text-[10px] text-slate-400 dark:text-slate-500">
+                                    <div class="font-mono text-[10px] text-slate-400">
                                         {{ item.device?.mesh_device_id || '—' }}
                                     </div>
                                 </td>
 
-                                <td class="py-3 px-6 font-mono text-slate-700 dark:text-slate-300">
+                                <td class="py-3 px-6 font-mono text-slate-700">
                                     {{ item.device?.ip_address || '—' }}
                                 </td>
 
@@ -517,47 +517,47 @@ function triggerRetry() {
                                     <span
                                         :class="[
                                             'px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase',
-                                            item.status === 'succeeded' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300' :
-                                            item.status === 'failed' ? 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300' :
-                                            item.status === 'offline' ? 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400' :
-                                            item.status === 'cancelled' ? 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-400' :
-                                            item.status === 'running' ? 'bg-blue-100 text-blue-800 animate-pulse dark:bg-blue-900/40 dark:text-blue-300' :
-                                            'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-400'
+                                            item.status === 'succeeded' ? 'bg-emerald-100 text-emerald-800' :
+                                            item.status === 'failed' ? 'bg-rose-100 text-rose-800' :
+                                            item.status === 'offline' ? 'bg-slate-100 text-slate-600' :
+                                            item.status === 'cancelled' ? 'bg-slate-200 text-slate-700' :
+                                            item.status === 'running' ? 'bg-blue-100 text-blue-800 animate-pulse' :
+                                            'bg-blue-50 text-blue-700'
                                         ]"
                                     >
                                         {{ item.status }}
                                     </span>
                                 </td>
 
-                                <td class="py-3 px-6 font-mono text-slate-800 dark:text-slate-200">
+                                <td class="py-3 px-6 font-mono text-slate-800">
                                     {{ item.attempt_count }}x
                                 </td>
 
-                                <td class="py-3 px-6 text-[11px] text-slate-500 dark:text-slate-400">
+                                <td class="py-3 px-6 text-[11px] text-slate-500">
                                     {{ formatTime(item.started_at) }}
                                 </td>
 
-                                <td class="py-3 px-6 text-[11px] text-slate-500 dark:text-slate-400">
+                                <td class="py-3 px-6 text-[11px] text-slate-500">
                                     {{ formatTime(item.finished_at) }}
                                 </td>
 
                                 <td class="py-3 px-6">
                                     <span
                                         v-if="item.last_error_message"
-                                        class="block max-w-xs truncate text-[11px] font-medium text-rose-600 dark:text-rose-400"
+                                        class="block max-w-xs truncate text-[11px] font-medium text-rose-600"
                                         :title="item.last_error_message"
                                     >
                                         {{ item.last_error_message }}
                                     </span>
                                     <span
                                         v-else-if="item.status === 'succeeded'"
-                                        class="text-[11px] text-emerald-600 dark:text-emerald-400"
+                                        class="text-[11px] text-emerald-600"
                                     >
                                         Sukses terverifikasi.
                                     </span>
                                     <span
                                         v-else
-                                        class="text-[11px] text-slate-400 dark:text-slate-500"
+                                        class="text-[11px] text-slate-400"
                                     >
                                         Menunggu antrean worker...
                                     </span>
@@ -565,7 +565,7 @@ function triggerRetry() {
                             </tr>
 
                             <tr v-if="!items.data || items.data.length === 0">
-                                <td colspan="7" class="py-12 text-center text-slate-400 dark:text-slate-500">
+                                <td colspan="7" class="py-12 text-center text-slate-400">
                                     Tidak ada data perangkat pada kriteria pencarian / filter ini.
                                 </td>
                             </tr>
@@ -574,11 +574,10 @@ function triggerRetry() {
                 </div>
 
                 <!-- Pagination -->
-                <div v-if="items.links && items.links.length > 3" class="border-t border-slate-100 p-4 dark:border-slate-800">
+                <div v-if="items.links && items.links.length > 3" class="border-t border-slate-100 p-4">
                     <Pagination :links="items.links" />
                 </div>
             </div>
         </div>
     </AuthenticatedLayout>
 </template>
-
