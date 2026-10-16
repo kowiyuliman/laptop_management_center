@@ -471,7 +471,7 @@ function triggerRetry() {
                         </div>
                         <button
                             type="submit"
-                            class="cursor-pointer rounded-xl bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-700"
+                            class="cursor-pointer rounded-xl bg-[#2196F3] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#1e88e5]"
                         >
                             Cari
                         </button>

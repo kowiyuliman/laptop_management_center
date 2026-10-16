@@ -301,7 +301,7 @@ const formatTimeAgo = (dateStr) => {
             <!-- Modal Atur / Hapus Kunci Layar -->
             <div
                 v-if="showDeployModal"
-                class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+                class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-blue-950/40 backdrop-blur-xs"
             >
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-xl w-full p-6 space-y-5 max-h-[90vh] overflow-y-auto">
                     <div class="flex items-center justify-between pb-3 border-b border-slate-100">

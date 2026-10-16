@@ -239,7 +239,7 @@ const formatTimeAgo = (dateStr) => {
                     <div class="flex items-end gap-2">
                         <button
                             type="submit"
-                            class="flex-1 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-semibold shadow-2xs transition"
+                            class="flex-1 px-4 py-2 bg-[#2196F3] hover:bg-[#1e88e5] text-white rounded-xl text-xs font-semibold shadow-xs transition"
                         >
                             Terapkan Filter
                         </button>
@@ -436,7 +436,7 @@ const formatTimeAgo = (dateStr) => {
             <!-- Modal Riwayat Kronologis Pergantian Wallpaper -->
             <div
                 v-if="showHistoryModal"
-                class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+                class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-blue-950/40 backdrop-blur-xs"
             >
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-2xl w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
                     <div class="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -516,7 +516,7 @@ const formatTimeAgo = (dateStr) => {
             <!-- Quick Deploy Modal (Khusus Laptop Ini) -->
             <div
                 v-if="showQuickDeployModal"
-                class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+                class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-blue-950/40 backdrop-blur-xs"
             >
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-lg w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
                     <div class="flex items-center justify-between pb-3 border-b border-slate-100">

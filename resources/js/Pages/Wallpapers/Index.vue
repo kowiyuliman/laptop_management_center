@@ -329,7 +329,7 @@ const formatDate = (dateStr) => {
             <!-- Upload Wallpaper Modal -->
             <div
                 v-if="showUploadModal"
-                class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+                class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-blue-950/40 backdrop-blur-xs"
             >
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-lg w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
                     <div class="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -402,7 +402,7 @@ const formatDate = (dateStr) => {
             <!-- Edit Wallpaper Modal -->
             <div
                 v-if="showEditModal"
-                class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+                class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-blue-950/40 backdrop-blur-xs"
             >
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-lg w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
                     <div class="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -472,7 +472,7 @@ const formatDate = (dateStr) => {
             <!-- Delete Confirm Modal -->
             <div
                 v-if="showDeleteModal"
-                class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+                class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-blue-950/40 backdrop-blur-xs"
             >
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4">
                     <div class="flex items-center gap-3">
@@ -513,7 +513,7 @@ const formatDate = (dateStr) => {
             <!-- Deploy Wallpaper Modal (User Option A: Desktop, Lock Screen, Keduanya) -->
             <div
                 v-if="showDeployModal"
-                class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+                class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-blue-950/40 backdrop-blur-xs"
             >
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-xl w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
                     <div class="flex items-center justify-between pb-3 border-b border-slate-100">

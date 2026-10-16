@@ -311,7 +311,7 @@ const filteredDevices = computed(() => {
             <!-- Create Profile Modal -->
             <div
                 v-if="showCreateModal"
-                class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+                class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-blue-950/40 backdrop-blur-xs"
             >
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-lg w-full p-6 space-y-4">
                     <div class="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -426,7 +426,7 @@ const filteredDevices = computed(() => {
             <!-- Edit Profile Modal -->
             <div
                 v-if="showEditModal"
-                class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+                class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-blue-950/40 backdrop-blur-xs"
             >
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-lg w-full p-6 space-y-4">
                     <div class="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -539,7 +539,7 @@ const filteredDevices = computed(() => {
             <!-- Delete Confirmation Modal (User Request #4) -->
             <div
                 v-if="showDeleteModal"
-                class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+                class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-blue-950/40 backdrop-blur-xs"
             >
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4">
                     <div class="flex items-center gap-3">
@@ -580,7 +580,7 @@ const filteredDevices = computed(() => {
             <!-- Deploy Profile Modal -->
             <div
                 v-if="showDeployModal"
-                class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+                class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-blue-950/40 backdrop-blur-xs"
             >
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-xl w-full p-6 space-y-4">
                     <div class="flex items-center justify-between pb-3 border-b border-slate-100">

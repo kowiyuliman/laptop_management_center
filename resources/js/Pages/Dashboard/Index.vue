@@ -146,10 +146,10 @@ const formatDate = (dateString) => {
                 </div>
             </div>
 
-            <!-- TailAdmin Infrastructure Banner -->
-            <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 rounded-2xl border border-slate-800 bg-slate-900 p-6 text-white shadow-xs">
+            <!-- Infrastructure Banner (Blue Theme) -->
+            <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 rounded-2xl border border-blue-400/30 bg-gradient-to-r from-[#1976D2] to-[#2196F3] p-6 text-white shadow-md shadow-blue-500/10">
                 <div class="flex items-center gap-4">
-                    <div class="flex h-12 w-12 items-center justify-center rounded-xl border border-blue-400/30 bg-blue-500/20 text-blue-400 shrink-0">
+                    <div class="flex h-12 w-12 items-center justify-center rounded-xl border border-white/25 bg-white/20 text-white shrink-0">
                         <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01" />
                         </svg>
@@ -157,11 +157,11 @@ const formatDate = (dateString) => {
                     <div>
                         <h4 class="flex items-center gap-2 text-sm font-bold">
                             <span>MeshCentral Infrastructure Transport</span>
-                            <span class="inline-flex items-center rounded-full border border-emerald-500/30 bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-400">
+                            <span class="inline-flex items-center rounded-full border border-white/30 bg-white/20 px-2 py-0.5 text-[10px] font-bold uppercase text-white">
                                 OPERATIONAL
                             </span>
                         </h4>
-                        <p class="mt-1 text-xs text-slate-300">
+                        <p class="mt-1 text-xs text-blue-100">
                             Sinkronisasi Terakhir: <strong class="text-white">{{ lastSync ? (lastSync.finished_at || 'Baru saja') : 'Belum Pernah' }}</strong> 
                             · Terproses: <strong class="text-white">{{ lastSync?.records_processed || 0 }} unit laptop</strong>
                         </p>
@@ -170,7 +170,7 @@ const formatDate = (dateString) => {
                 <div class="flex items-center gap-3">
                     <Link 
                         href="/devices" 
-                        class="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-blue-500 shadow-xs"
+                        class="inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-bold text-[#1976D2] transition hover:bg-blue-50 shadow-xs"
                     >
                         <span>Buka Device Inventory</span>
                         <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

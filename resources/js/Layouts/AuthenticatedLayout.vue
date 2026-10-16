@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { Link, usePage, router } from '@inertiajs/vue3';
 import ToastNotification from '@/Components/ToastNotification.vue';
 
@@ -12,12 +12,37 @@ const props = defineProps({
 
 const page = usePage();
 const sidebarOpen = ref(false);
+const isSidebarCollapsed = ref(false);
 const user = computed(() => page.props.auth?.user || { name: 'Administrator', role: 'super_admin' });
 
 const isLoading = ref(false);
 const isSyncing = ref(false);
 const showLogoutModal = ref(false);
 const isLoggingOut = ref(false);
+
+onMounted(() => {
+    try {
+        const saved = localStorage.getItem('lmc_sidebar_collapsed');
+        if (saved !== null) {
+            isSidebarCollapsed.value = saved === 'true';
+        }
+    } catch (e) {
+        // ignore localStorage errors
+    }
+});
+
+const toggleSidebar = () => {
+    if (window.innerWidth < 1024) {
+        sidebarOpen.value = !sidebarOpen.value;
+    } else {
+        isSidebarCollapsed.value = !isSidebarCollapsed.value;
+        try {
+            localStorage.setItem('lmc_sidebar_collapsed', isSidebarCollapsed.value);
+        } catch (e) {
+            // ignore
+        }
+    }
+};
 
 router.on('start', () => {
     isLoading.value = true;
@@ -61,28 +86,33 @@ const confirmLogout = () => {
         <div 
             v-if="sidebarOpen" 
             @click="sidebarOpen = false" 
-            class="fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-xs lg:hidden"
+            class="fixed inset-0 z-40 bg-blue-950/40 backdrop-blur-xs lg:hidden"
         ></div>
 
-        <!-- Sidebar (TailAdmin Styled) -->
+        <!-- Sidebar (Vibrant Blue Layout matching Login Page, Collapsible & Responsive) -->
         <aside 
             :class="[
-                'fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-slate-900 border-r border-slate-800 transition-transform duration-300 ease-in-out lg:static lg:translate-x-0 shrink-0 select-none',
-                sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+                'fixed inset-y-0 left-0 z-50 flex flex-col bg-[#2196F3] border-r border-blue-400/20 transition-all duration-300 ease-in-out lg:static shrink-0 select-none shadow-xl lg:shadow-none',
+                sidebarOpen ? 'translate-x-0 w-64' : '-translate-x-full',
+                isSidebarCollapsed 
+                    ? 'lg:w-0 lg:-translate-x-full lg:overflow-hidden lg:opacity-0 lg:border-0' 
+                    : 'lg:w-64 lg:translate-x-0 lg:opacity-100'
             ]"
         >
             <!-- Brand Header -->
-            <div class="flex h-16 items-center gap-3 border-b border-slate-800/80 bg-slate-950/60 px-5">
-                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 border border-white/15 p-1.5 shadow-sm shrink-0 overflow-hidden">
-                    <img src="/images/logo.png" alt="LMC Logo" class="h-full w-full object-contain" />
+            <div class="flex h-16 items-center gap-3 border-b border-blue-400/20 bg-[#1976D2]/50 px-5 shrink-0">
+                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-white/20 border border-white/25 p-1.5 shadow-sm shrink-0 overflow-hidden">
+                    <img src="/images/logo.png" alt="LMC Logo" class="h-full w-full object-contain filter drop-shadow-xs" />
                 </div>
                 <div class="min-w-0 flex-1">
                     <h1 class="text-base font-black tracking-wider text-white leading-tight">LMC</h1>
-                    <p class="text-[10px] font-medium text-slate-400 tracking-wide">Laptop Management Center</p>
+                    <p class="text-[10px] font-medium text-blue-100 tracking-wide">Laptop Management Center</p>
                 </div>
+                <!-- Close Button (Mobile only) -->
                 <button 
                     @click="sidebarOpen = false" 
-                    class="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white lg:hidden cursor-pointer"
+                    class="rounded-lg p-1 text-white/80 hover:bg-white/15 hover:text-white lg:hidden cursor-pointer"
+                    title="Tutup Menu"
                 >
                     <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -93,7 +123,7 @@ const confirmLogout = () => {
             <!-- Navigation Links -->
             <nav class="flex-1 space-y-1.5 overflow-y-auto px-3 py-4 text-xs">
                 <!-- Group: Overview -->
-                <div class="px-3 pt-1 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                <div class="px-3 pt-1 pb-1 text-[10px] font-bold uppercase tracking-wider text-blue-100/80">
                     Ringkasan
                 </div>
 
@@ -102,8 +132,8 @@ const confirmLogout = () => {
                     :class="[
                         'flex items-center gap-3 rounded-xl px-3 py-2.5 font-medium transition',
                         isCurrent('/dashboard') 
-                            ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/30 font-semibold' 
-                            : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                            ? 'bg-white text-[#1976D2] shadow-sm font-bold' 
+                            : 'text-white/90 hover:bg-white/15 hover:text-white'
                     ]"
                 >
                     <svg class="h-4.5 w-4.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -117,8 +147,8 @@ const confirmLogout = () => {
                     :class="[
                         'flex items-center gap-3 rounded-xl px-3 py-2.5 font-medium transition',
                         isCurrent('/devices') 
-                            ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/30 font-semibold' 
-                            : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                            ? 'bg-white text-[#1976D2] shadow-sm font-bold' 
+                            : 'text-white/90 hover:bg-white/15 hover:text-white'
                     ]"
                 >
                     <svg class="h-4.5 w-4.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -128,7 +158,7 @@ const confirmLogout = () => {
                 </Link>
 
                 <!-- Group: Kebijakan & Personalisasi -->
-                <div class="px-3 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                <div class="px-3 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-blue-100/80">
                     Konfigurasi Laptop
                 </div>
 
@@ -137,8 +167,8 @@ const confirmLogout = () => {
                     :class="[
                         'flex items-center gap-3 rounded-xl px-3 py-2.5 font-medium transition',
                         isCurrent('/wallpapers') 
-                            ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/30 font-semibold' 
-                            : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                            ? 'bg-white text-[#1976D2] shadow-sm font-bold' 
+                            : 'text-white/90 hover:bg-white/15 hover:text-white'
                     ]"
                 >
                     <svg class="h-4.5 w-4.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -152,8 +182,8 @@ const confirmLogout = () => {
                     :class="[
                         'flex items-center gap-3 rounded-xl px-3 py-2.5 font-medium transition',
                         isCurrent('/power-profiles') 
-                            ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/30 font-semibold' 
-                            : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                            ? 'bg-white text-[#1976D2] shadow-sm font-bold' 
+                            : 'text-white/90 hover:bg-white/15 hover:text-white'
                     ]"
                 >
                     <svg class="h-4.5 w-4.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -167,8 +197,8 @@ const confirmLogout = () => {
                     :class="[
                         'flex items-center gap-3 rounded-xl px-3 py-2.5 font-medium transition',
                         isCurrent('/screen-locks') 
-                            ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/30 font-semibold' 
-                            : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                            ? 'bg-white text-[#1976D2] shadow-sm font-bold' 
+                            : 'text-white/90 hover:bg-white/15 hover:text-white'
                     ]"
                 >
                     <svg class="h-4.5 w-4.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -182,8 +212,8 @@ const confirmLogout = () => {
                     :class="[
                         'flex items-center gap-3 rounded-xl px-3 py-2.5 font-medium transition',
                         isCurrent('/passwords') 
-                            ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/30 font-semibold' 
-                            : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                            ? 'bg-white text-[#1976D2] shadow-sm font-bold' 
+                            : 'text-white/90 hover:bg-white/15 hover:text-white'
                     ]"
                 >
                     <svg class="h-4.5 w-4.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -193,7 +223,7 @@ const confirmLogout = () => {
                 </Link>
 
                 <!-- Group: Operasional -->
-                <div class="px-3 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                <div class="px-3 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-blue-100/80">
                     Operasional & Log
                 </div>
 
@@ -202,8 +232,8 @@ const confirmLogout = () => {
                     :class="[
                         'flex items-center gap-3 rounded-xl px-3 py-2.5 font-medium transition',
                         isCurrent('/deployments') 
-                            ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/30 font-semibold' 
-                            : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                            ? 'bg-white text-[#1976D2] shadow-sm font-bold' 
+                            : 'text-white/90 hover:bg-white/15 hover:text-white'
                     ]"
                 >
                     <svg class="h-4.5 w-4.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -217,8 +247,8 @@ const confirmLogout = () => {
                     :class="[
                         'flex items-center gap-3 rounded-xl px-3 py-2.5 font-medium transition',
                         isCurrent('/reports') 
-                            ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/30 font-semibold' 
-                            : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                            ? 'bg-white text-[#1976D2] shadow-sm font-bold' 
+                            : 'text-white/90 hover:bg-white/15 hover:text-white'
                     ]"
                 >
                     <svg class="h-4.5 w-4.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -228,38 +258,38 @@ const confirmLogout = () => {
                 </Link>
 
                 <!-- Group: Sistem & Logout -->
-                <div class="px-3 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                <div class="px-3 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-blue-100/80">
                     Sesi Sistem
                 </div>
 
                 <button 
                     type="button"
                     @click="openLogoutModal" 
-                    class="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 font-medium text-rose-300 hover:bg-rose-500/15 hover:text-rose-200 transition cursor-pointer text-left"
+                    class="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 font-medium text-white/90 hover:bg-rose-500/20 hover:text-white transition cursor-pointer text-left"
                 >
-                    <svg class="h-4.5 w-4.5 shrink-0 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg class="h-4.5 w-4.5 shrink-0 text-white/80" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
                     </svg>
                     <span>Keluar / Logout</span>
                 </button>
             </nav>
 
-            <!-- User Profile & Logout in Sidebar Footer -->
-            <div class="border-t border-slate-800 bg-slate-950/60 p-3">
+            <!-- User Profile in Sidebar Footer -->
+            <div class="border-t border-blue-400/20 bg-[#1976D2]/60 p-3 shrink-0">
                 <div class="flex items-center justify-between">
                     <div class="flex items-center gap-3 min-w-0">
-                        <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-800 border border-slate-700 text-xs font-bold text-white uppercase shrink-0">
+                        <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-white/20 border border-white/25 text-xs font-bold text-white uppercase shrink-0">
                             {{ user.name ? user.name.charAt(0) : 'A' }}
                         </div>
                         <div class="min-w-0 flex-1">
                             <p class="truncate text-xs font-semibold text-white">{{ user.name }}</p>
-                            <p class="truncate text-[10px] text-slate-400 capitalize">{{ user.role ? user.role.replace('_', ' ') : 'Administrator' }}</p>
+                            <p class="truncate text-[10px] text-blue-100 capitalize">{{ user.role ? user.role.replace('_', ' ') : 'Administrator' }}</p>
                         </div>
                     </div>
                     <button 
                         @click="openLogoutModal" 
                         title="Keluar / Logout"
-                        class="rounded-lg p-1.5 text-slate-400 hover:bg-rose-500/10 hover:text-rose-400 transition cursor-pointer"
+                        class="rounded-lg p-1.5 text-white/80 hover:bg-white/15 hover:text-white transition cursor-pointer"
                     >
                         <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
@@ -269,19 +299,28 @@ const confirmLogout = () => {
             </div>
         </aside>
 
-        <!-- Main Content Area -->
-        <div class="flex flex-1 flex-col overflow-hidden bg-slate-50">
-            <!-- Top App Bar (TailAdmin Header) -->
-            <header class="flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-6 shadow-2xs">
+        <!-- Main Content Area (Expands responsively when sidebar is collapsed/hidden) -->
+        <div class="flex flex-1 flex-col overflow-hidden bg-slate-50 transition-all duration-300 ease-in-out min-w-0">
+            <!-- Top App Bar (Header with Sidebar Toggle) -->
+            <header class="flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 sm:px-6 shadow-2xs">
                 <div class="flex items-center gap-3">
+                    <!-- Toggle Sidebar Button (Desktop & Mobile) -->
                     <button 
-                        @click="sidebarOpen = true" 
-                        class="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 lg:hidden cursor-pointer"
+                        @click="toggleSidebar" 
+                        class="cursor-pointer rounded-xl border border-slate-200 bg-white p-2 text-slate-600 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 transition shadow-2xs"
+                        :title="isSidebarCollapsed ? 'Buka Sidebar' : 'Tutup Sidebar'"
                     >
                         <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
                         </svg>
                     </button>
+
+                    <!-- LMC Brand Logo when collapsed or on mobile -->
+                    <div v-if="isSidebarCollapsed" class="hidden lg:flex items-center gap-2 mr-1">
+                        <img src="/images/logo.png" alt="LMC Logo" class="h-6 w-6 object-contain" />
+                        <span class="text-xs font-black text-[#1976D2] tracking-wider">LMC</span>
+                        <span class="text-slate-300">/</span>
+                    </div>
 
                     <div class="flex items-center gap-2 lg:hidden">
                         <img src="/images/logo.png" alt="LMC Logo" class="h-6 w-6 object-contain" />
@@ -362,7 +401,7 @@ const confirmLogout = () => {
             >
                 <div 
                     v-if="showLogoutModal" 
-                    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+                    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-blue-950/40 backdrop-blur-xs"
                     @click.self="showLogoutModal = false"
                 >
                     <div class="w-full max-w-sm overflow-hidden rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl space-y-4 text-center">
