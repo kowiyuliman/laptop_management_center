@@ -8,6 +8,7 @@ use App\Http\Controllers\PasswordManagementController;
 use App\Http\Controllers\PowerProfileController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ScreenLockController;
+use App\Http\Controllers\UserController;
 use App\Http\Controllers\WallpaperController;
 use Illuminate\Support\Facades\Route;
 
@@ -64,6 +65,12 @@ Route::middleware('auth')->group(function () {
     Route::post('/deployments/{id}/retry', [DeploymentController::class, 'retry'])->name('deployments.retry');
     Route::post('/deployments/{id}/cancel', [DeploymentController::class, 'cancel'])->name('deployments.cancel');
     Route::post('/deployments/{id}/process-now', [DeploymentController::class, 'processNow'])->name('deployments.process-now');
+
+    // User Management
+    Route::get('/users', [UserController::class, 'index'])->name('users.index');
+    Route::post('/users', [UserController::class, 'store'])->name('users.store');
+    Route::put('/users/{id}', [UserController::class, 'update'])->name('users.update');
+    Route::delete('/users/{id}', [UserController::class, 'destroy'])->name('users.destroy');
 
     // Audit & Reports
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');

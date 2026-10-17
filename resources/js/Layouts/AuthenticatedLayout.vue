@@ -257,6 +257,26 @@ const confirmLogout = () => {
                     <span>Audit & Reports</span>
                 </Link>
 
+                <!-- Group: Administrasi & Akses -->
+                <div class="px-3 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-blue-100/80">
+                    Administrasi & Akses
+                </div>
+
+                <Link 
+                    href="/users" 
+                    :class="[
+                        'flex items-center gap-3 rounded-xl px-3 py-2.5 font-medium transition',
+                        isCurrent('/users') 
+                            ? 'bg-white text-[#1976D2] shadow-sm font-bold' 
+                            : 'text-white/90 hover:bg-white/15 hover:text-white'
+                    ]"
+                >
+                    <svg class="h-4.5 w-4.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+                    </svg>
+                    <span>User Management</span>
+                </Link>
+
                 <!-- Group: Sistem & Logout -->
                 <div class="px-3 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-blue-100/80">
                     Sesi Sistem
