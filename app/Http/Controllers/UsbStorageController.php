@@ -47,14 +47,14 @@ class UsbStorageController extends Controller
             ->sortBy('number', SORT_NATURAL)
             ->values();
 
+        $blockedCount = DeviceConfigState::where('config_type', 'usb_storage')
+            ->where('desired_config->action', 'block')
+            ->count();
+
         $stats = [
             'total_devices' => $totalDevices,
-            'blocked_count' => DeviceConfigState::where('config_type', 'usb_storage')
-                ->where('desired_config->action', 'block')
-                ->count(),
-            'unblocked_count' => DeviceConfigState::where('config_type', 'usb_storage')
-                ->where('desired_config->action', 'unblock')
-                ->count(),
+            'blocked_count' => $blockedCount,
+            'unblocked_count' => max(0, $totalDevices - $blockedCount),
         ];
 
         return Inertia::render('UsbStorage/Index', [
