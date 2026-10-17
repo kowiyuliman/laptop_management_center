@@ -6,6 +6,7 @@ use App\DTOs\DeploymentRequest;
 use App\Models\Deployment;
 use App\Models\Device;
 use App\Models\DeviceGroup;
+use App\Rules\PasswordComplexity;
 use App\Services\DeploymentService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
@@ -55,11 +56,22 @@ class PasswordManagementController extends Controller
 
     public function deploy(Request $request, DeploymentService $deploymentService)
     {
+        $actionType = $request->input('action_type', 'set');
+        if (empty($actionType)) {
+            $actionType = 'set';
+        }
+
+        $passwordRules = ['nullable', 'string', 'max:128'];
+        if ($actionType === 'set') {
+            $passwordRules[] = 'required';
+            $passwordRules[] = new PasswordComplexity();
+        }
+
         $request->validate([
             'action_type' => ['nullable', 'in:set,reset_default,clear'],
             'account_type' => ['required', 'in:user,administrator,custom'],
             'custom_username' => ['nullable', 'string', 'max:50'],
-            'password' => ['nullable', 'string', 'max:128', 'required_if:action_type,set'],
+            'password' => $passwordRules,
             'target_type' => ['required', 'in:all,room,group,devices'],
             'target_room_number' => ['nullable'],
             'target_group_ids' => ['nullable', 'array'],
@@ -68,11 +80,6 @@ class PasswordManagementController extends Controller
             'user_cannot_change_password' => ['nullable'],
             'password_never_expires' => ['nullable'],
         ]);
-
-        $actionType = $request->input('action_type', 'set');
-        if (empty($actionType)) {
-            $actionType = 'set';
-        }
 
         $accountType = $request->input('account_type');
         $username = match ($accountType) {
@@ -101,9 +108,16 @@ class PasswordManagementController extends Controller
             $flashMsg = "Reset sandi akun '{$username}' ke default ({$defaultPassword}) berhasil dijadwalkan. Pengguna wajib mengganti sandi saat login pertama.";
         } else {
             $plainPassword = $request->input('password');
-            if (empty($plainPassword) || strlen($plainPassword) < 4) {
-                return back()->withErrors(['password' => 'Kata sandi minimal 4 karakter.'])->withInput();
+            $rule = new PasswordComplexity();
+            $validationError = null;
+            $rule->validate('password', $plainPassword, function ($message) use (&$validationError) {
+                $validationError = $message;
+            });
+
+            if ($validationError) {
+                return back()->withErrors(['password' => $validationError])->withInput();
             }
+
             $encryptedPassword = Crypt::encryptString($plainPassword);
             $mustChangeAtLogon = $request->boolean('must_change_at_logon', false);
             $userCannotChange = $mustChangeAtLogon ? false : $request->boolean('user_cannot_change_password', $accountType === 'user');

@@ -123,14 +123,66 @@ class PasswordManagementTest extends TestCase
     {
         $admin = User::where('role', 'super_admin')->first();
 
+        // 7 chars with 4 categories -> still fails min length 8
         $response = $this->actingAs($admin)->post('/passwords/deploy', [
             'action_type' => 'set',
             'account_type' => 'user',
-            'password' => '12', // Too short
+            'password' => 'Aa1@xyz', // 7 chars
             'target_type' => 'all',
         ]);
 
         $response->assertSessionHasErrors(['password']);
+    }
+
+    public function test_password_validation_requires_minimum_3_of_4_character_categories(): void
+    {
+        $admin = User::where('role', 'super_admin')->first();
+
+        // Only lowercase + numbers (2 categories) -> fails for custom set
+        $response = $this->actingAs($admin)->post('/passwords/deploy', [
+            'action_type' => 'set',
+            'account_type' => 'user',
+            'password' => 'mptb1234', // length 8, but only 2 categories
+            'target_type' => 'all',
+        ]);
+
+        $response->assertSessionHasErrors(['password']);
+
+        // Only lowercase (1 category) -> fails
+        $response2 = $this->actingAs($admin)->post('/passwords/deploy', [
+            'action_type' => 'set',
+            'account_type' => 'user',
+            'password' => 'onlylowercasepw',
+            'target_type' => 'all',
+        ]);
+
+        $response2->assertSessionHasErrors(['password']);
+    }
+
+    public function test_password_validation_accepts_valid_complex_passwords(): void
+    {
+        $admin = User::where('role', 'super_admin')->first();
+
+        $device = Device::create([
+            'mesh_device_id' => 'node//test_pwd_complex_dev',
+            'hostname' => 'LAP-PWD-COMPLEX',
+            'ip_address' => '192.168.2.99',
+            'connection_status' => 'online',
+        ]);
+
+        // 3 of 4 categories: lowercase + uppercase + number (8 chars)
+        $response = $this->actingAs($admin)->post('/passwords/deploy', [
+            'action_type' => 'set',
+            'account_type' => 'user',
+            'password' => 'Mptb1234',
+            'target_type' => 'devices',
+            'target_device_ids' => [$device->id],
+        ]);
+
+        $response->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('deployments', [
+            'type' => 'password',
+        ]);
     }
 
     public function test_admin_can_deploy_reset_default_password(): void

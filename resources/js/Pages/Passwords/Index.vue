@@ -111,7 +111,29 @@ const onUserCannotChangeToggle = () => {
     }
 };
 
+// Password Complexity Rules Live Validator
+const hasMinLength = computed(() => (deployForm.password || '').length >= 8);
+const hasLowerCase = computed(() => /[a-z]/.test(deployForm.password || ''));
+const hasUpperCase = computed(() => /[A-Z]/.test(deployForm.password || ''));
+const hasNumbers = computed(() => /[0-9]/.test(deployForm.password || ''));
+const hasSpecialChars = computed(() => /[^a-zA-Z0-9]/.test(deployForm.password || ''));
+
+const complexityCount = computed(() => {
+    let count = 0;
+    if (hasLowerCase.value) count++;
+    if (hasUpperCase.value) count++;
+    if (hasNumbers.value) count++;
+    if (hasSpecialChars.value) count++;
+    return count;
+});
+
+const hasComplexity = computed(() => complexityCount.value >= 3);
+const isCustomPasswordValid = computed(() => hasMinLength.value && hasComplexity.value);
+
 const submitDeploy = () => {
+    if (actionType.value === 'set' && !isCustomPasswordValid.value) {
+        return;
+    }
     deployForm.action_type = actionType.value;
     deployForm.post('/passwords/deploy', {
         onSuccess: () => {
@@ -555,14 +577,26 @@ const formatDate = (dateStr) => {
 
                         <!-- Reset Default Content -->
                         <div v-if="actionType === 'reset_default'" class="space-y-3">
-                            <div class="p-3.5 bg-blue-50 border border-blue-200 rounded-xl space-y-2">
+                            <div class="p-3.5 bg-blue-50 border border-blue-200 rounded-xl space-y-2.5">
                                 <div class="flex items-center justify-between">
                                     <span class="text-xs font-bold text-blue-950 uppercase">Sandi Default:</span>
                                     <code class="px-2.5 py-1 bg-white rounded-lg font-mono font-bold text-blue-700 text-sm border border-blue-300">mptb1234</code>
                                 </div>
-                                <p class="text-[11px] text-blue-800 leading-relaxed">
-                                    Kata sandi akun akan di-reset menjadi <strong>mptb1234</strong>. Windows akan secara otomatis mewajibkan pengguna mengganti kata sandi saat login berikutnya.
+                                <p class="text-[11px] text-blue-900 leading-relaxed">
+                                    Kata sandi akun akan di-reset menjadi <strong>mptb1234</strong>. Saat pengguna pertama kali masuk ke laptopnya, Windows akan mewajibkan penggantian kata sandi yang memenuhi aturan keamanan:
                                 </p>
+                                <div class="p-2.5 bg-white rounded-lg border border-blue-200 text-[11px] text-blue-950 space-y-1">
+                                    <div class="flex items-center gap-1.5 font-semibold text-blue-900">
+                                        <svg class="w-3.5 h-3.5 text-blue-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                                        </svg>
+                                        <span>Ketentuan Sandi Baru Saat Login Pertama:</span>
+                                    </div>
+                                    <ul class="pl-5 list-disc space-y-0.5 text-slate-700">
+                                        <li>Minimal panjang password: <strong>8 karakter</strong></li>
+                                        <li>Kombinasi minimal <strong>3 dari 4</strong> jenis karakter: huruf kecil (a-z), huruf besar (A-Z), angka (0-9), dan karakter khusus (.,@#$%^&* dll)</li>
+                                    </ul>
+                                </div>
                             </div>
                             <label class="flex items-center gap-2 text-xs font-semibold text-slate-800 p-2.5 bg-slate-50 rounded-xl border border-slate-200">
                                 <input type="checkbox" checked disabled class="rounded text-blue-600" />
@@ -631,6 +665,70 @@ const formatDate = (dateStr) => {
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18" />
                                     </svg>
                                 </button>
+                            </div>
+
+                            <!-- Live Password Complexity Validator Checklist -->
+                            <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-700">Ketentuan Kata Sandi:</span>
+                                    <span 
+                                        :class="[
+                                            'text-[10px] font-bold px-2 py-0.5 rounded-full',
+                                            isCustomPasswordValid ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                                        ]"
+                                    >
+                                        {{ isCustomPasswordValid ? 'Memenuhi Ketentuan' : 'Belum Memenuhi' }}
+                                    </span>
+                                </div>
+
+                                <div class="space-y-1.5 text-xs">
+                                    <!-- Rule 1: Min 8 chars -->
+                                    <div class="flex items-center gap-2">
+                                        <svg v-if="hasMinLength" class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                                        </svg>
+                                        <svg v-else class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <circle cx="12" cy="12" r="9" stroke-width="2" />
+                                        </svg>
+                                        <span :class="hasMinLength ? 'text-emerald-700 font-semibold' : 'text-slate-600'">
+                                            1. Minimal panjang 8 karakter ({{ (deployForm.password || '').length }}/8)
+                                        </span>
+                                    </div>
+
+                                    <!-- Rule 2: Minimum Complexity (3 of 4) -->
+                                    <div class="space-y-1">
+                                        <div class="flex items-center gap-2">
+                                            <svg v-if="hasComplexity" class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                                            </svg>
+                                            <svg v-else class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <circle cx="12" cy="12" r="9" stroke-width="2" />
+                                            </svg>
+                                            <span :class="hasComplexity ? 'text-emerald-700 font-semibold' : 'text-slate-600'">
+                                                2. Kombinasi minimal 3 dari 4 jenis karakter ({{ complexityCount }}/3 terpenuhi):
+                                            </span>
+                                        </div>
+
+                                        <div class="grid grid-cols-2 gap-1.5 pl-6 pt-0.5">
+                                            <div class="flex items-center gap-1.5 text-[11px]" :class="hasLowerCase ? 'text-emerald-700 font-semibold' : 'text-slate-500'">
+                                                <span :class="hasLowerCase ? 'bg-emerald-500' : 'bg-slate-300'" class="w-1.5 h-1.5 rounded-full inline-block"></span>
+                                                <span>Huruf Kecil (a-z)</span>
+                                            </div>
+                                            <div class="flex items-center gap-1.5 text-[11px]" :class="hasUpperCase ? 'text-emerald-700 font-semibold' : 'text-slate-500'">
+                                                <span :class="hasUpperCase ? 'bg-emerald-500' : 'bg-slate-300'" class="w-1.5 h-1.5 rounded-full inline-block"></span>
+                                                <span>Huruf Besar (A-Z)</span>
+                                            </div>
+                                            <div class="flex items-center gap-1.5 text-[11px]" :class="hasNumbers ? 'text-emerald-700 font-semibold' : 'text-slate-500'">
+                                                <span :class="hasNumbers ? 'bg-emerald-500' : 'bg-slate-300'" class="w-1.5 h-1.5 rounded-full inline-block"></span>
+                                                <span>Angka (0-9)</span>
+                                            </div>
+                                            <div class="flex items-center gap-1.5 text-[11px]" :class="hasSpecialChars ? 'text-emerald-700 font-semibold' : 'text-slate-500'">
+                                                <span :class="hasSpecialChars ? 'bg-emerald-500' : 'bg-slate-300'" class="w-1.5 h-1.5 rounded-full inline-block"></span>
+                                                <span>Karakter khusus (.,@#$%^&* dll)</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
 
                             <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
@@ -825,9 +923,9 @@ const formatDate = (dateStr) => {
                             </button>
                             <button
                                 v-else
-                                :disabled="deployForm.processing"
+                                :disabled="deployForm.processing || !isCustomPasswordValid"
                                 type="submit"
-                                class="px-4 py-2 bg-[#2196F3] hover:bg-[#1e88e5] text-white rounded-xl text-xs font-semibold shadow-xs transition"
+                                class="px-4 py-2 bg-[#2196F3] hover:bg-[#1e88e5] disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-xs font-semibold shadow-xs transition"
                             >
                                 {{ deployForm.processing ? 'Memproses...' : 'Terapkan Sandi Kustom' }}
                             </button>

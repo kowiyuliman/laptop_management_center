@@ -47,6 +47,32 @@ function Output-JsonResult {
     exit $ExitCode
 }
 
+function Set-WindowsPasswordPolicy {
+    param (
+        [int]$MinLength = 8,
+        [int]$Complexity = 1
+    )
+    try {
+        & net accounts /minpwlen:$MinLength | Out-Null
+    } catch {}
+
+    try {
+        $tempCfg = Join-Path $env:TEMP "lmc_secpol_$([guid]::NewGuid().ToString('N')).cfg"
+        $tempDb  = Join-Path $env:TEMP "lmc_secpol_$([guid]::NewGuid().ToString('N')).sdb"
+        $secContent = @"
+[System Access]
+MinimumPasswordLength = $MinLength
+PasswordComplexity = $Complexity
+[Version]
+signature="`$CHICAGO`$"
+Revision=1
+"@
+        [System.IO.File]::WriteAllText($tempCfg, $secContent, [System.Text.Encoding]::ASCII)
+        & secedit.exe /configure /db $tempDb /cfg $tempCfg /areas SECURITYPOLICY | Out-Null
+        Remove-Item $tempCfg, $tempDb -Force -ErrorAction SilentlyContinue
+    } catch {}
+}
+
 try {
     # Normalize flags
     $isMustChangeAtLogon = ($MustChangeAtLogon -eq "1" -or $MustChangeAtLogon -eq "true" -or $MustChangeAtLogon -eq $true -or $MustChangeAtLogon -eq 1)
@@ -67,6 +93,9 @@ try {
 
     # CASE 1: Hapus Password (Blank / Tanpa Password)
     if ($actionLower -eq "clear") {
+        # Temporarily relax minimum length for blank password
+        Set-WindowsPasswordPolicy -MinLength 0 -Complexity 0
+
         # 1. Clear password via ADSI WinNT provider (the only 100% reliable way to set empty password in Windows SAM)
         try {
             $adsiUser = [adsi]"WinNT://$env:COMPUTERNAME/$Username,user"
@@ -117,7 +146,10 @@ try {
             Remove-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon" -Name "DefaultPassword" -ErrorAction SilentlyContinue
         } catch {}
 
-        # Set password to default
+        # 1. Temporarily relax complexity to allow setting initial default password (mptb1234)
+        Set-WindowsPasswordPolicy -MinLength 0 -Complexity 0
+
+        # 2. Set password to default
         try {
             $sec = ConvertTo-SecureString $Password -AsPlainText -Force
             Set-LocalUser -Name $Username -Password $sec -ErrorAction Stop
@@ -125,7 +157,7 @@ try {
             & net user "$Username" "$Password" | Out-Null
         }
 
-        # Apply must change password at next logon
+        # 3. Apply must change password at next logon
         & net user "$Username" /passwordreq:yes /passwordchg:yes /logonpasswordchg:yes | Out-Null
         if ($LASTEXITCODE -ne 0) {
             throw "Failed to set logonpasswordchg on '$Username' (exit code $LASTEXITCODE)."
@@ -135,19 +167,28 @@ try {
             Set-LocalUser -Name $Username -UserMayChangePassword $true -PasswordNeverExpires $false -ErrorAction SilentlyContinue
         } catch {}
 
+        # 4. Enforce strict Password Policy (Min 8 chars & 3-of-4 complexity: Lower, Upper, Digit, Special)
+        # So when user logs in and is forced to change password, Windows strictly enforces the rules!
+        Set-WindowsPasswordPolicy -MinLength 8 -Complexity 1
+
         $verified = Get-LocalUser -Name $Username -ErrorAction SilentlyContinue
 
-        Output-JsonResult -Success $true -Message "Kata sandi akun '$Username' berhasil di-reset ke default. Pengguna diwajibkan mengganti kata sandi pada saat pertama kali login." -Data @{
+        Output-JsonResult -Success $true -Message "Kata sandi akun '$Username' berhasil di-reset ke default ($Password). Pengguna diwajibkan mengganti kata sandi pada saat pertama kali login sesuai aturan keamanan (min 8 karakter & 3 dari 4 jenis karakter)." -Data @{
             action                    = "reset_default"
             username                  = $Username
             enabled                   = if ($verified) { $verified.Enabled } else { $true }
             must_change_at_next_logon = $true
             user_may_change_password  = $true
+            password_policy_enforced  = $true
+            min_password_length       = 8
+            password_complexity       = 1
             password_last_set         = $null
         } -ExitCode 0
     }
 
     # CASE 3: Set Kata Sandi Kustom (Manual / Rotasi Rutin)
+    # Ensure Windows Password Policy is strictly enforced (Min 8 chars & 3-of-4 complexity)
+    Set-WindowsPasswordPolicy -MinLength 8 -Complexity 1
     # Disable AutoAdminLogon if it was active
     try {
         Set-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon" -Name "AutoAdminLogon" -Value "0" -Type String -Force -ErrorAction SilentlyContinue
