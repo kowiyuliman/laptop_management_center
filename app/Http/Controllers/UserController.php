@@ -234,3 +234,4 @@ class UserController extends Controller
             ->with('success', "Pengguna '{$deletedName}' berhasil dihapus dari sistem.");
     }
 }
+

@@ -160,13 +160,13 @@ const submit = () => {
             <div class="relative flex w-full flex-col items-center justify-center bg-[#2196F3] p-8 sm:p-12 text-center text-white md:w-1/2 min-h-[340px] md:min-h-[500px] rounded-bl-[140px] md:rounded-bl-[200px] overflow-hidden select-none">
                 <!-- Center Branding Content -->
                 <div class="relative z-10 flex flex-col items-center justify-center">
-                    <!-- Area Khusus Logo LMC (Bisa diganti dengan public/images/lmc-logo.png) -->
-                    <div class="flex h-28 w-28 items-center justify-center rounded-3xl bg-white/10 p-3 backdrop-blur-xs border border-white/20 shadow-lg sm:h-32 sm:w-32">
+                    <!-- Area Khusus Logo LMC ber-background putih -->
+                    <div class="flex h-28 w-28 items-center justify-center rounded-3xl bg-white p-4 shadow-xl border border-white/40 sm:h-32 sm:w-32">
                         <img
-                            src="/images/lmc-logo.png"
+                            src="/images/logo.png"
                             alt="Logo Laptop Management Center"
-                            class="h-full w-full object-contain filter drop-shadow-md"
-                            @error="$event.target.src = '/images/logo.png'"
+                            class="h-full w-full object-contain"
+                            @error="$event.target.src = '/images/lmc-logo.png'"
                         />
                     </div>
 
