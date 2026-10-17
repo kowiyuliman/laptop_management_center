@@ -189,10 +189,38 @@ const submitLock = () => {
     });
 };
 
+// USB Storage Policy Form State
+const showUsbModal = ref(false);
+const usbAction = ref('block'); // 'block' or 'unblock'
+
+const usbForm = useForm({
+    action: 'block',
+    target_type: 'devices',
+    target_device_ids: [props.device.id],
+});
+
+const openUsbModal = (action) => {
+    usbAction.value = action;
+    usbForm.action = action;
+    showUsbModal.value = true;
+};
+
+const submitUsbPolicy = () => {
+    usbForm.action = usbAction.value;
+    usbForm.target_type = 'devices';
+    usbForm.target_device_ids = [props.device.id];
+    usbForm.post('/usb-storage/deploy', {
+        onSuccess: () => {
+            showUsbModal.value = false;
+        },
+    });
+};
+
 // Computed Helpers for Configuration States
 const wallpaperState = computed(() => props.device.wallpaper_state);
 const powerState = computed(() => props.device.power_state);
 const screenLockState = computed(() => props.device.screen_lock_state);
+const usbStorageState = computed(() => props.device.usb_storage_state);
 
 const activeWallpaperItem = computed(() => {
     const items = props.device.deployment_items || [];
@@ -300,6 +328,17 @@ const formatDate = (dateStr) => {
                         </svg>
                         <span>Hapus Sandi</span>
                     </button>
+
+                    <button
+                        @click="openUsbModal(usbStorageState?.desired_config?.action === 'block' ? 'unblock' : 'block')"
+                        type="button"
+                        class="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-semibold shadow-2xs transition"
+                    >
+                        <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                        </svg>
+                        <span>{{ usbStorageState?.desired_config?.action === 'block' ? 'Unblock USB' : 'Blokir USB' }}</span>
+                    </button>
                 </div>
             </div>
 
@@ -337,7 +376,7 @@ const formatDate = (dateStr) => {
             </div>
 
             <!-- Configuration States Grid -->
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
                 <!-- Wallpaper State -->
                 <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-2xs space-y-4">
                     <div class="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -489,6 +528,86 @@ const formatDate = (dateStr) => {
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
                             </svg>
                             <span>Hapus / Matikan Lock</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- USB Storage Policy Card -->
+                <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-2xs space-y-4">
+                    <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                        <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2">
+                            <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2" />
+                            </svg>
+                            <span>Proteksi USB Storage</span>
+                        </h3>
+                        <span
+                            v-if="usbStorageState"
+                            :class="[
+                                'px-2 py-0.5 rounded text-xs font-bold uppercase',
+                                usbStorageState.sync_status === 'in_sync'
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : 'bg-amber-100 text-amber-800'
+                            ]"
+                        >
+                            {{ usbStorageState.sync_status?.replace('_', ' ') }}
+                        </span>
+                        <span v-else class="text-xs text-slate-400">Belum Diatur</span>
+                    </div>
+
+                    <div class="space-y-3 text-xs">
+                        <div>
+                            <span class="text-slate-400 block mb-1">Status Kebijakan:</span>
+                            <div v-if="usbStorageState && usbStorageState.desired_config?.action" class="font-bold">
+                                <span
+                                    v-if="usbStorageState.desired_config.action === 'block'"
+                                    class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 font-semibold"
+                                >
+                                    <span class="w-1.5 h-1.5 rounded-full bg-rose-600"></span>
+                                    Diblokir (Flashdisk & HDD)
+                                </span>
+                                <span
+                                    v-else
+                                    class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold"
+                                >
+                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+                                    Normal (Akses Penuh)
+                                </span>
+                            </div>
+                            <span v-else class="text-slate-400 italic">Belum dikonfigurasi</span>
+                        </div>
+
+                        <div class="p-2.5 bg-blue-50/60 rounded-xl border border-blue-100 text-[11px] text-blue-900 leading-relaxed">
+                            <span class="font-semibold text-blue-800 block mb-0.5">Mouse & Keyboard:</span>
+                            Tetap berfungsi normal 100%. Hanya media penyimpanan massal USB yang dibatasi.
+                        </div>
+
+                        <div>
+                            <span class="text-slate-400 block mb-1">Kondisi Terlapor (Reported):</span>
+                            <pre class="bg-slate-50 p-2.5 rounded-lg border border-slate-200 font-mono text-[11px] overflow-x-auto text-slate-700">{{ JSON.stringify(usbStorageState?.reported_config, null, 2) || 'Belum diverifikasi' }}</pre>
+                        </div>
+                    </div>
+
+                    <div class="pt-3 border-t border-slate-100 flex items-center gap-2">
+                        <button
+                            @click="openUsbModal('block')"
+                            type="button"
+                            class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-xs font-semibold transition flex items-center gap-1.5"
+                        >
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                            </svg>
+                            <span>Blokir</span>
+                        </button>
+                        <button
+                            @click="openUsbModal('unblock')"
+                            type="button"
+                            class="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-semibold transition flex items-center gap-1.5"
+                        >
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                            </svg>
+                            <span>Unblock</span>
                         </button>
                     </div>
                 </div>
@@ -1034,6 +1153,113 @@ const formatDate = (dateStr) => {
                                 class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-semibold shadow-xs transition"
                             >
                                 Hapus / Matikan Auto-Lock
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Modal Kebijakan USB Storage Laptop Ini -->
+            <div
+                v-if="showUsbModal"
+                class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-blue-950/40 backdrop-blur-xs"
+            >
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-lg w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+                    <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                        <div>
+                            <h3 class="font-bold text-slate-900 text-base">Kebijakan Port USB: {{ device.hostname }}</h3>
+                            <p class="text-xs text-slate-500">Kendalikan akses penyimpanan port USB secara instan.</p>
+                        </div>
+                        <button @click="showUsbModal = false" class="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
+                    </div>
+
+                    <!-- Mode Tabs -->
+                    <div class="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+                        <button
+                            type="button"
+                            @click="usbAction = 'block'"
+                            :class="[
+                                'py-2 px-2.5 rounded-lg transition text-center flex items-center justify-center gap-1.5',
+                                usbAction === 'block' ? 'bg-white text-rose-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                            ]"
+                        >
+                            <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                            Blokir Flashdisk / HDD
+                        </button>
+                        <button
+                            type="button"
+                            @click="usbAction = 'unblock'"
+                            :class="[
+                                'py-2 px-2.5 rounded-lg transition text-center flex items-center justify-center gap-1.5',
+                                usbAction === 'unblock' ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                            ]"
+                        >
+                            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                            Unblock / Normal
+                        </button>
+                    </div>
+
+                    <form @submit.prevent="submitUsbPolicy" class="space-y-4">
+                        <div v-if="usbAction === 'block'" class="space-y-3">
+                            <div class="p-3.5 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-950 space-y-2">
+                                <div class="font-bold flex items-center gap-1.5 text-rose-700">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                                    </svg>
+                                    <span>Proteksi Anti Pencurian Data</span>
+                                </div>
+                                <p class="text-[11px] leading-relaxed">
+                                    Laptop <strong>{{ device.hostname }}</strong> akan dinonaktifkan driver penyimpanan massal USB (USBSTOR Start = 4 & Removable Storage Policy). Flashdisk, USB HDD, dan SD card reader eksternal tidak akan terbaca di Windows Explorer.
+                                </p>
+                            </div>
+
+                            <div class="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-950 flex items-start gap-2">
+                                <svg class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                                <div class="text-[11px] leading-relaxed">
+                                    <strong>Mouse & Keyboard USB tetap 100% aman:</strong> Perangkat input HID (Human Interface Device) tidak dipengaruhi oleh kebijakan penyimpanan ini.
+                                </div>
+                            </div>
+                        </div>
+
+                        <div v-else class="space-y-3">
+                            <div class="p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-950 space-y-2">
+                                <div class="font-bold flex items-center gap-1.5 text-emerald-700">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                                    </svg>
+                                    <span>Pulihkan ke Setelan Semula</span>
+                                </div>
+                                <p class="text-[11px] leading-relaxed">
+                                    Driver USBSTOR akan diaktifkan kembali (Start = 3) dan pembatasan removable storage dihapus. Flashdisk dan external harddisk akan kembali dapat dibaca dan ditulis normal seperti bawaan Windows.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="pt-3 flex justify-end gap-3 border-t border-slate-100">
+                            <button
+                                @click="showUsbModal = false"
+                                type="button"
+                                class="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl text-xs font-semibold hover:bg-slate-200 transition"
+                            >
+                                Batal
+                            </button>
+                            <button
+                                v-if="usbAction === 'block'"
+                                :disabled="usbForm.processing"
+                                type="submit"
+                                class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-semibold shadow-xs transition"
+                            >
+                                Terapkan Blokir USB
+                            </button>
+                            <button
+                                v-else
+                                :disabled="usbForm.processing"
+                                type="submit"
+                                class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold shadow-xs transition"
+                            >
+                                Pulihkan / Unblock Normal
                             </button>
                         </div>
                     </form>

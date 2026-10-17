@@ -104,6 +104,7 @@ class DeviceController extends Controller
             'wallpaperState',
             'powerState',
             'screenLockState',
+            'usbStorageState',
             'deploymentItems.deployment.wallpaper',
             'deploymentItems.deployment.powerProfile',
             'deploymentItems.attempts' => function ($q) {

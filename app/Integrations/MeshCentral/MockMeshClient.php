@@ -153,6 +153,33 @@ class MockMeshClient implements MeshCentralClientInterface
             );
         }
 
+        if (isset($parameters['UsbStorageAction']) || (isset($parameters['Action']) && in_array(strtolower($parameters['Action']), ['block', 'unblock']))) {
+            $action = strtolower($parameters['UsbStorageAction'] ?? $parameters['Action']);
+            $isBlock = ($action === 'block');
+            $msg = $isBlock
+                ? "Penyimpanan USB (Flashdisk / Harddisk Eksternal) berhasil diblokir. Perangkat USB non-penyimpanan (Mouse, Keyboard) tetap berfungsi normal."
+                : "Blokir penyimpanan USB berhasil dibuka. Flashdisk dan Harddisk Eksternal kini dapat digunakan kembali dengan normal.";
+
+            $json = [
+                'success' => true,
+                'message' => $msg,
+                'timestamp' => now()->toIso8601String(),
+                'data' => [
+                    'action' => $action,
+                    'status' => $isBlock ? 'blocked' : 'unblocked',
+                    'usbstor_start' => $isBlock ? 4 : 3,
+                    'mouse_keyboard_allowed' => true,
+                    'removable_storage_deny' => $isBlock,
+                ]
+            ];
+
+            return CommandExecutionResult::successful(
+                stdout: json_encode($json),
+                parsedJson: $json,
+                timeMs: rand(150, 400)
+            );
+        }
+
         if (isset($parameters['Action']) || isset($parameters['Password']) || isset($parameters['Username'])) {
             $username = $parameters['Username'] ?? 'User';
             $action = $parameters['Action'] ?? 'set';

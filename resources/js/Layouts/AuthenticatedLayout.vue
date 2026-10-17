@@ -238,6 +238,23 @@ const confirmLogout = () => {
                     <span v-if="!isSidebarCollapsed" class="truncate">Password Management</span>
                 </Link>
 
+                <Link 
+                    href="/usb-storage" 
+                    title="USB Storage Protection"
+                    :class="[
+                        'flex items-center rounded-xl py-2.5 font-medium transition',
+                        isSidebarCollapsed ? 'justify-center px-2' : 'gap-3 px-3',
+                        isCurrent('/usb-storage') 
+                            ? 'bg-white text-[#1976D2] shadow-sm font-bold' 
+                            : 'text-white/90 hover:bg-white/15 hover:text-white'
+                    ]"
+                >
+                    <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z" />
+                    </svg>
+                    <span v-if="!isSidebarCollapsed" class="truncate">USB Storage Security</span>
+                </Link>
+
                 <!-- Group: Operasional -->
                 <div v-if="!isSidebarCollapsed" class="px-2.5 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-blue-100/80">
                     Operasional & Log

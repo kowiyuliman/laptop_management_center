@@ -38,6 +38,8 @@ class RetryDeploymentItemJob implements ShouldQueue
             UpdatePasswordJob::dispatch($item->id);
         } elseif ($item->deployment->type === 'screen_lock') {
             ApplyScreenLockJob::dispatch($item->id);
+        } elseif ($item->deployment->type === 'usb_storage') {
+            ApplyUsbStorageJob::dispatch($item->id);
         }
     }
 }

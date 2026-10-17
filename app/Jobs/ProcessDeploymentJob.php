@@ -39,6 +39,8 @@ class ProcessDeploymentJob implements ShouldQueue
                     UpdatePasswordJob::dispatch($item->id);
                 } elseif ($deployment->type === 'screen_lock') {
                     ApplyScreenLockJob::dispatch($item->id);
+                } elseif ($deployment->type === 'usb_storage') {
+                    ApplyUsbStorageJob::dispatch($item->id);
                 }
             }
         }

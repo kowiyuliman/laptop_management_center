@@ -9,6 +9,7 @@ use App\Http\Controllers\PowerProfileController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ScreenLockController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\UsbStorageController;
 use App\Http\Controllers\WallpaperController;
 use Illuminate\Support\Facades\Route;
 
@@ -58,6 +59,10 @@ Route::middleware('auth')->group(function () {
     // Screen Lock Policy Center (Machine Inactivity Limit)
     Route::get('/screen-locks', [ScreenLockController::class, 'index'])->name('screen-locks.index');
     Route::post('/screen-locks/deploy', [ScreenLockController::class, 'deploy'])->name('screen-locks.deploy');
+
+    // USB Storage Protection Center
+    Route::get('/usb-storage', [UsbStorageController::class, 'index'])->name('usb-storage.index');
+    Route::post('/usb-storage/deploy', [UsbStorageController::class, 'deploy'])->name('usb-storage.deploy');
 
     // Deployment Center
     Route::get('/deployments', [DeploymentController::class, 'index'])->name('deployments.index');

@@ -62,6 +62,11 @@ class Device extends Model
         return $this->hasOne(DeviceConfigState::class)->where('config_type', 'screen_lock');
     }
 
+    public function usbStorageState(): HasOne
+    {
+        return $this->hasOne(DeviceConfigState::class)->where('config_type', 'usb_storage');
+    }
+
     public function deploymentItems(): HasMany
     {
         return $this->hasMany(DeploymentItem::class);

@@ -25,6 +25,8 @@
             Laptop Mgmt - Total Perangkat - Device Inventory
             Kebijakan Kunci Layar Otomatis - Atur Waktu Auto-Lock - Hapus / Reset Waktu Lock
             Manajemen Sandi Akun Laptop - Akun User - Administrator
+            Proteksi Port USB Flashdisk & External Storage - Blokir USB Flashdisk - Kembalikan Normal
+            Proteksi USB Storage
         </div>
     </noscript>
 </body>
