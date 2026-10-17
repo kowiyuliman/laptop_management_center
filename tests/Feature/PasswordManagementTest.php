@@ -212,6 +212,8 @@ class PasswordManagementTest extends TestCase
         $this->assertEquals('User', $deployment->payload['username']);
         $this->assertTrue($deployment->payload['must_change_at_logon']);
         $this->assertFalse($deployment->payload['user_cannot_change_password']);
+        $this->assertFalse($deployment->payload['password_never_expires']);
+        $this->assertEquals(30, $deployment->payload['max_password_age_days']);
 
         // Password should be default mptb1234
         $decrypted = Crypt::decryptString($deployment->payload['password_encrypted']);
@@ -224,6 +226,58 @@ class PasswordManagementTest extends TestCase
         $job = new UpdatePasswordJob($item->id);
         $job->handle(app(\App\Integrations\MeshCentral\MeshCentralClientInterface::class));
 
+        $item->refresh();
+        $this->assertEquals('succeeded', $item->status, (string)$item->last_error_message);
+    }
+
+    public function test_password_expiration_policy_enforces_30_days_for_user_and_exempts_administrator(): void
+    {
+        $admin = User::where('role', 'super_admin')->first();
+
+        $device = Device::create([
+            'mesh_device_id' => 'node//test_pwd_expiry_dev',
+            'hostname' => 'LAP-PWD-EXPIRY',
+            'ip_address' => '192.168.2.95',
+            'connection_status' => 'online',
+        ]);
+
+        // 1. Regular user: password_never_expires defaults to false, max_password_age_days is 30
+        $this->actingAs($admin)->post('/passwords/deploy', [
+            'action_type' => 'set',
+            'account_type' => 'user',
+            'password' => 'UserSecure2026#',
+            'target_type' => 'devices',
+            'target_device_ids' => [$device->id],
+        ]);
+
+        $userDeployment = Deployment::where('type', 'password')->latest()->first();
+        $this->assertNotNull($userDeployment);
+        $this->assertEquals('User', $userDeployment->payload['username']);
+        $this->assertFalse($userDeployment->payload['password_never_expires']);
+        $this->assertEquals(30, $userDeployment->payload['max_password_age_days']);
+
+        // 2. Administrator: password_never_expires is ALWAYS true (never expires), even if requested as false
+        $res2 = $this->actingAs($admin)->post('/passwords/deploy', [
+            'action_type' => 'set',
+            'account_type' => 'administrator',
+            'password' => 'AdminSecure2026#',
+            'target_type' => 'devices',
+            'target_device_ids' => [$device->id],
+            'password_never_expires' => 0,
+        ]);
+        $res2->assertSessionHasNoErrors();
+
+        $adminDeployment = Deployment::where('type', 'password')->latest('id')->first();
+        $this->assertNotNull($adminDeployment);
+        $this->assertEquals('Administrator', $adminDeployment->payload['username']);
+        $this->assertTrue($adminDeployment->payload['password_never_expires']);
+        $this->assertEquals(30, $adminDeployment->payload['max_password_age_days']);
+
+        // Verify UpdatePasswordJob runs successfully with these parameters
+        $item = $adminDeployment->items()->first();
+        $this->assertNotNull($item);
+        $job = new UpdatePasswordJob($item->id);
+        $job->handle(app(\App\Integrations\MeshCentral\MeshCentralClientInterface::class));
         $item->refresh();
         $this->assertEquals('succeeded', $item->status, (string)$item->last_error_message);
     }

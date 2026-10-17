@@ -89,6 +89,7 @@ class PasswordManagementController extends Controller
         };
 
         $defaultPassword = config('meshcentral.default_user_password', 'mptb1234');
+        $maxPasswordAgeDays = 30;
 
         if ($actionType === 'clear') {
             $plainPassword = '';
@@ -103,9 +104,10 @@ class PasswordManagementController extends Controller
             $encryptedPassword = Crypt::encryptString($plainPassword);
             $mustChangeAtLogon = true; // User MUST change password at next logon
             $userCannotChange = false; // User must be allowed to change password
-            $passwordNeverExpires = false;
-            $actionTitle = "Reset Sandi Default [{$username}] (Wajib Ganti Saat Login)";
-            $flashMsg = "Reset sandi akun '{$username}' ke default ({$defaultPassword}) berhasil dijadwalkan. Pengguna wajib mengganti sandi saat login pertama.";
+            // Administrator never expires. User expires in 30 days.
+            $passwordNeverExpires = ($accountType === 'administrator');
+            $actionTitle = "Reset Sandi Default [{$username}] (Wajib Ganti Saat Login - Berlaku 30 Hari)";
+            $flashMsg = "Reset sandi akun '{$username}' ke default ({$defaultPassword}) berhasil dijadwalkan. Pengguna wajib mengganti sandi saat login pertama (berlaku 30 hari).";
         } else {
             $plainPassword = $request->input('password');
             $rule = new PasswordComplexity();
@@ -121,7 +123,14 @@ class PasswordManagementController extends Controller
             $encryptedPassword = Crypt::encryptString($plainPassword);
             $mustChangeAtLogon = $request->boolean('must_change_at_logon', false);
             $userCannotChange = $mustChangeAtLogon ? false : $request->boolean('user_cannot_change_password', $accountType === 'user');
-            $passwordNeverExpires = $mustChangeAtLogon ? false : $request->boolean('password_never_expires', true);
+
+            // Administrator never expires. User expires in 30 days unless explicitly exempted.
+            if ($accountType === 'administrator') {
+                $passwordNeverExpires = true;
+            } else {
+                $passwordNeverExpires = $mustChangeAtLogon ? false : $request->boolean('password_never_expires', false);
+            }
+
             $actionTitle = "Update Sandi Akun [{$username}]";
             $flashMsg = "Pembaruan sandi akun '{$username}' berhasil dijadwalkan ke antrean deployment.";
         }
@@ -142,6 +151,7 @@ class PasswordManagementController extends Controller
             'must_change_at_logon' => $mustChangeAtLogon,
             'user_cannot_change_password' => $userCannotChange,
             'password_never_expires' => $passwordNeverExpires,
+            'max_password_age_days' => $maxPasswordAgeDays,
         ];
 
         $deployReq = new DeploymentRequest(

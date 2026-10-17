@@ -25,7 +25,10 @@ param (
     $UserCannotChangePassword = "1",
 
     [Parameter(Mandatory = $false)]
-    $PasswordNeverExpires = "1"
+    $PasswordNeverExpires = "0",
+
+    [Parameter(Mandatory = $false)]
+    [int]$MaxPasswordAgeDays = 30
 )
 
 $ErrorActionPreference = "Stop"
@@ -50,10 +53,11 @@ function Output-JsonResult {
 function Set-WindowsPasswordPolicy {
     param (
         [int]$MinLength = 8,
-        [int]$Complexity = 1
+        [int]$Complexity = 1,
+        [int]$MaxAgeDays = 30
     )
     try {
-        & net accounts /minpwlen:$MinLength | Out-Null
+        & net accounts /minpwlen:$MinLength /maxpwage:$MaxAgeDays | Out-Null
     } catch {}
 
     try {
@@ -63,6 +67,7 @@ function Set-WindowsPasswordPolicy {
 [System Access]
 MinimumPasswordLength = $MinLength
 PasswordComplexity = $Complexity
+MaximumPasswordAge = $MaxAgeDays
 [Version]
 signature="`$CHICAGO`$"
 Revision=1
@@ -79,6 +84,16 @@ try {
     $isUserCannotChange = ($UserCannotChangePassword -eq "1" -or $UserCannotChangePassword -eq "true" -or $UserCannotChangePassword -eq $true -or $UserCannotChangePassword -eq 1)
     $isPasswordNeverExpires = ($PasswordNeverExpires -eq "1" -or $PasswordNeverExpires -eq "true" -or $PasswordNeverExpires -eq $true -or $PasswordNeverExpires -eq 1)
     $actionLower = $Action.ToLower()
+
+    # Rule: Akun Administrator dijamin TIDAK PERNAH EXPIRED (Never Expires)
+    try {
+        Set-LocalUser -Name "Administrator" -PasswordNeverExpires $true -ErrorAction SilentlyContinue
+    } catch {}
+
+    # If target account itself is Administrator: always exempt from expiration
+    if ($Username.ToLower() -eq "administrator") {
+        $isPasswordNeverExpires = $true
+    }
 
     # If action is reset_default or MustChangeAtLogon is set:
     # User MUST be able to change password at next logon
@@ -163,17 +178,18 @@ try {
             throw "Failed to set logonpasswordchg on '$Username' (exit code $LASTEXITCODE)."
         }
 
+        $targetNeverExpires = ($Username.ToLower() -eq "administrator")
         try {
-            Set-LocalUser -Name $Username -UserMayChangePassword $true -PasswordNeverExpires $false -ErrorAction SilentlyContinue
+            Set-LocalUser -Name $Username -UserMayChangePassword $true -PasswordNeverExpires $targetNeverExpires -ErrorAction SilentlyContinue
         } catch {}
 
-        # 4. Enforce strict Password Policy (Min 8 chars & 3-of-4 complexity: Lower, Upper, Digit, Special)
+        # 4. Enforce strict Password Policy (Min 8 chars, 3-of-4 complexity, 30-day max password age)
         # So when user logs in and is forced to change password, Windows strictly enforces the rules!
-        Set-WindowsPasswordPolicy -MinLength 8 -Complexity 1
+        Set-WindowsPasswordPolicy -MinLength 8 -Complexity 1 -MaxAgeDays $MaxPasswordAgeDays
 
         $verified = Get-LocalUser -Name $Username -ErrorAction SilentlyContinue
 
-        Output-JsonResult -Success $true -Message "Kata sandi akun '$Username' berhasil di-reset ke default ($Password). Pengguna diwajibkan mengganti kata sandi pada saat pertama kali login sesuai aturan keamanan (min 8 karakter & 3 dari 4 jenis karakter)." -Data @{
+        Output-JsonResult -Success $true -Message "Kata sandi akun '$Username' berhasil di-reset ke default ($Password). Pengguna diwajibkan mengganti kata sandi pada saat pertama kali login sesuai aturan keamanan (min 8 karakter & 3 dari 4 jenis karakter, berlaku $MaxPasswordAgeDays hari)." -Data @{
             action                    = "reset_default"
             username                  = $Username
             enabled                   = if ($verified) { $verified.Enabled } else { $true }
@@ -182,13 +198,15 @@ try {
             password_policy_enforced  = $true
             min_password_length       = 8
             password_complexity       = 1
+            max_password_age_days     = $MaxPasswordAgeDays
+            administrator_exempt      = $true
             password_last_set         = $null
         } -ExitCode 0
     }
 
     # CASE 3: Set Kata Sandi Kustom (Manual / Rotasi Rutin)
-    # Ensure Windows Password Policy is strictly enforced (Min 8 chars & 3-of-4 complexity)
-    Set-WindowsPasswordPolicy -MinLength 8 -Complexity 1
+    # Ensure Windows Password Policy is strictly enforced (Min 8 chars, 3-of-4 complexity, 30-day max password age)
+    Set-WindowsPasswordPolicy -MinLength 8 -Complexity 1 -MaxAgeDays $MaxPasswordAgeDays
     # Disable AutoAdminLogon if it was active
     try {
         Set-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon" -Name "AutoAdminLogon" -Value "0" -Type String -Force -ErrorAction SilentlyContinue
@@ -234,6 +252,7 @@ try {
         enabled                   = if ($verified) { $verified.Enabled } else { $true }
         user_may_change_password  = if ($verified) { $verified.UserMayChangePassword } else { $mayChange }
         password_never_expires    = if ($verified) { $verified.PasswordNeverExpires } else { $isPasswordNeverExpires }
+        max_password_age_days     = $MaxPasswordAgeDays
         password_last_set         = if ($verified -and $verified.PasswordLastSet) { $verified.PasswordLastSet.ToString("yyyy-MM-ddTHH:mm:ssZ") } else { (Get-Date -Format "yyyy-MM-ddTHH:mm:ssZ") }
         method                    = $successMethod
     } -ExitCode 0

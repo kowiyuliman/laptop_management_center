@@ -112,12 +112,15 @@ class UpdatePasswordJob implements ShouldQueue
         $scriptContent = File::exists($scriptPath) ? File::get($scriptPath) : '';
 
         // 3. Execute PowerShell via MeshCentral
+        $maxPasswordAgeDays = (int)($payload['max_password_age_days'] ?? 30);
+
         $parameters = [
             'Action' => $actionType,
             'Username' => $username,
             'MustChangeAtLogon' => $mustChangeAtLogon ? '1' : '0',
             'UserCannotChangePassword' => $userCannotChange ? '1' : '0',
             'PasswordNeverExpires' => $passwordNeverExpires ? '1' : '0',
+            'MaxPasswordAgeDays' => (string)$maxPasswordAgeDays,
         ];
 
         if ($actionType !== 'clear') {

@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import Pagination from '@/Components/Pagination.vue';
@@ -56,7 +56,7 @@ const openModal = (type) => {
         deployForm.password = defaultPass;
         deployForm.must_change_at_logon = true;
         deployForm.user_cannot_change_password = false;
-        deployForm.password_never_expires = false;
+        deployForm.password_never_expires = (deployForm.account_type === 'administrator');
     } else if (type === 'clear') {
         deployForm.password = '';
         deployForm.must_change_at_logon = false;
@@ -68,10 +68,21 @@ const openModal = (type) => {
         }
         deployForm.must_change_at_logon = false;
         deployForm.user_cannot_change_password = deployForm.account_type === 'user';
-        deployForm.password_never_expires = true;
+        deployForm.password_never_expires = (deployForm.account_type === 'administrator');
     }
     showDeployModal.value = true;
 };
+
+// Automatic expiration handling: User = 30 days (never_expires=false), Administrator = never_expires=true
+watch(() => deployForm.account_type, (newVal) => {
+    if (newVal === 'administrator') {
+        deployForm.password_never_expires = true;
+        deployForm.user_cannot_change_password = false;
+    } else {
+        deployForm.password_never_expires = false;
+        deployForm.user_cannot_change_password = true;
+    }
+});
 
 const generateRandomPassword = () => {
     const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -595,6 +606,7 @@ const formatDate = (dateStr) => {
                                     <ul class="pl-5 list-disc space-y-0.5 text-slate-700">
                                         <li>Minimal panjang password: <strong>8 karakter</strong></li>
                                         <li>Kombinasi minimal <strong>3 dari 4</strong> jenis karakter: huruf kecil (a-z), huruf besar (A-Z), angka (0-9), dan karakter khusus (.,@#$%^&* dll)</li>
+                                        <li>Masa berlaku sandi: <strong>30 Hari</strong> untuk Akun User (Akun Administrator tidak pernah kedaluwarsa)</li>
                                     </ul>
                                 </div>
                             </div>
@@ -752,14 +764,37 @@ const formatDate = (dateStr) => {
                                     />
                                     <span><strong>User cannot change password</strong> (Karyawan tidak bisa ganti)</span>
                                 </label>
-                                <label class="flex items-center gap-2 cursor-pointer text-xs text-slate-700">
-                                    <input
-                                        type="checkbox"
-                                        v-model="deployForm.password_never_expires"
-                                        class="rounded text-blue-600 focus:ring-blue-500"
-                                    />
-                                    <span><strong>Password never expires</strong> (Tidak kedaluwarsa)</span>
-                                </label>
+                                <!-- Expiration Policy Status & Control -->
+                                <div v-if="deployForm.account_type === 'administrator'" class="p-2.5 bg-purple-50 rounded-xl border border-purple-200 text-xs flex items-center justify-between">
+                                    <div class="flex items-center gap-2 text-purple-900 font-medium">
+                                        <svg class="w-4 h-4 text-purple-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                                        </svg>
+                                        <span>Masa Berlaku Sandi: <strong>Tidak Pernah Kedaluwarsa</strong></span>
+                                    </div>
+                                    <span class="text-[10px] font-bold text-purple-700 bg-purple-100 px-2 py-0.5 rounded uppercase tracking-wider">Admin</span>
+                                </div>
+                                <div v-else class="p-2.5 bg-blue-50/70 border border-blue-200 rounded-xl space-y-1.5 text-xs">
+                                    <div class="flex items-center justify-between">
+                                        <span class="font-semibold text-blue-950 flex items-center gap-1.5">
+                                            <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                            </svg>
+                                            <span>Masa Berlaku Kata Sandi User:</span>
+                                        </span>
+                                        <span class="text-[10px] font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded-full">
+                                            {{ deployForm.password_never_expires ? 'Tidak Kedaluwarsa' : '30 Hari' }}
+                                        </span>
+                                    </div>
+                                    <label class="flex items-center gap-2 cursor-pointer text-[11px] text-slate-700 pt-0.5">
+                                        <input
+                                            type="checkbox"
+                                            v-model="deployForm.password_never_expires"
+                                            class="rounded text-blue-600 focus:ring-blue-500"
+                                        />
+                                        <span>Pengecualian: Sandi tidak pernah kedaluwarsa (Default: rotasi tiap <strong>30 hari</strong>)</span>
+                                    </label>
+                                </div>
                             </div>
                         </div>
 
