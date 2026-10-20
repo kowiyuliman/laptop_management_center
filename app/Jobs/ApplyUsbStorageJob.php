@@ -85,7 +85,6 @@ class ApplyUsbStorageJob implements ShouldQueue
             scriptContent: $scriptContent,
             parameters: [
                 'Action' => $action,
-                'UsbStorageAction' => $action,
             ],
             timeoutSeconds: 60
         );

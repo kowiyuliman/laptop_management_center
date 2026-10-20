@@ -54,6 +54,14 @@ class CommandResultParser
             return $exitCode !== null ? "Perintah remote gagal dengan kode exit {$exitCode}." : 'Perintah remote tidak menghasilkan output.';
         }
 
+        // Clean out cmd.exe banner and shell prompt prefixes
+        $cleaned = preg_replace('/Microsoft Windows \[Version [^\]]+\]\s*(\(c\)[^\r\n]*)?\s*/i', '', $message);
+        $cleaned = preg_replace('/^[a-zA-Z]:\\\\[^>]*>\s*/m', '', $cleaned);
+        $cleaned = trim($cleaned);
+        if (!empty($cleaned)) {
+            $message = $cleaned;
+        }
+
         // Mask passwords, tokens, API keys
         $sanitized = preg_replace('/(password|token|secret|key)=([^\s&]+)/i', '$1=***MASKED***', $message);
         

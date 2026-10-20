@@ -1,23 +1,15 @@
-<#
-.SYNOPSIS
-    Manages Windows USB Storage (Flashdisk, External HDD/SSD) blocking policy via MeshCentral.
-    Keeps USB Mouse, Keyboard, and non-storage peripherals completely functional.
-.DESCRIPTION
-    Actions supported:
-    - 'block': Disables USB mass storage driver (USBSTOR = 4) and applies RemovableStorageDevices
-               restriction policy (Deny_All = 1).
-               Flashdisk and external hard disks cannot be read or mounted.
-               USB Mouse, Keyboard, Webcam, Printer, and Barcode Scanners (HID) REMAIN 100% OPERATIONAL.
-    - 'unblock': Restores USB mass storage driver (USBSTOR = 3) and clears restriction policies.
-                 Flashdisk and external hard disks can be used normally again.
-#>
-[CmdletBinding()]
 param (
-    [Parameter(Mandatory = $false)]
-    [string]$Action = "block"
+    [string]$Action = "block",
+    [string]$UsbStorageAction = ""
 )
 
-$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Continue"
+
+if ([string]::IsNullOrWhiteSpace($Action) -or $Action -eq "block") {
+    if (-not [string]::IsNullOrWhiteSpace($UsbStorageAction)) {
+        $Action = $UsbStorageAction
+    }
+}
 
 function Output-JsonResult {
     param (
@@ -37,20 +29,19 @@ function Output-JsonResult {
 }
 
 try {
-    $actionLower = $Action.ToLower()
+    $actionLower = if ($Action) { $Action.ToLower() } else { "block" }
     $usbStorKey = "HKLM:\SYSTEM\CurrentControlSet\Services\USBSTOR"
     $removablePolicy = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\RemovableStorageDevices"
     $diskClassGuid = "{533c5b84-ec43-11d2-9fde-0000f8da7055}"
     $diskClassKey = "$removablePolicy\$diskClassGuid"
 
-    # Ensure parent keys exist
     if (-not (Test-Path $usbStorKey)) {
-        New-Item -Path $usbStorKey -Force | Out-Null
+        New-Item -Path $usbStorKey -Force -ErrorAction SilentlyContinue | Out-Null
     }
 
     if ($actionLower -eq "unblock" -or $actionLower -eq "enable" -or $actionLower -eq "allow") {
-        # 1. Enable USBSTOR Service (Start = 3, Automatic on demand)
-        Set-ItemProperty -Path $usbStorKey -Name "Start" -Value 3 -Type DWord -Force
+        # 1. Enable USBSTOR Service (Start = 3, Automatic/PnP on demand)
+        Set-ItemProperty -Path $usbStorKey -Name "Start" -Value 3 -Type DWord -Force -ErrorAction SilentlyContinue
 
         # 2. Clear Removable Storage Devices restriction policies
         if (Test-Path $removablePolicy) {
@@ -84,20 +75,20 @@ try {
     } else {
         # CASE: BLOCK USB STORAGE (Default)
         # 1. Disable USBSTOR Service (Start = 4, Disabled)
-        Set-ItemProperty -Path $usbStorKey -Name "Start" -Value 4 -Type DWord -Force
+        Set-ItemProperty -Path $usbStorKey -Name "Start" -Value 4 -Type DWord -Force -ErrorAction SilentlyContinue
 
         # 2. Enforce Removable Storage Devices Group Policy in Registry
         if (-not (Test-Path $removablePolicy)) {
-            New-Item -Path $removablePolicy -Force | Out-Null
+            New-Item -Path $removablePolicy -Force -ErrorAction SilentlyContinue | Out-Null
         }
-        Set-ItemProperty -Path $removablePolicy -Name "Deny_All" -Value 1 -Type DWord -Force
+        Set-ItemProperty -Path $removablePolicy -Name "Deny_All" -Value 1 -Type DWord -Force -ErrorAction SilentlyContinue
 
         if (-not (Test-Path $diskClassKey)) {
-            New-Item -Path $diskClassKey -Force | Out-Null
+            New-Item -Path $diskClassKey -Force -ErrorAction SilentlyContinue | Out-Null
         }
-        Set-ItemProperty -Path $diskClassKey -Name "Deny_All" -Value 1 -Type DWord -Force
-        Set-ItemProperty -Path $diskClassKey -Name "Deny_Write" -Value 1 -Type DWord -Force
-        Set-ItemProperty -Path $diskClassKey -Name "Deny_Read" -Value 1 -Type DWord -Force
+        Set-ItemProperty -Path $diskClassKey -Name "Deny_All" -Value 1 -Type DWord -Force -ErrorAction SilentlyContinue
+        Set-ItemProperty -Path $diskClassKey -Name "Deny_Write" -Value 1 -Type DWord -Force -ErrorAction SilentlyContinue
+        Set-ItemProperty -Path $diskClassKey -Name "Deny_Read" -Value 1 -Type DWord -Force -ErrorAction SilentlyContinue
 
         # 3. Safely disconnect / set offline any currently connected USB storage drives
         try {
@@ -111,7 +102,7 @@ try {
         if (Test-Path $hidKey) {
             $hidStart = (Get-ItemProperty -Path $hidKey -Name "Start" -ErrorAction SilentlyContinue).Start
             if ($hidStart -eq 4) {
-                Set-ItemProperty -Path $hidKey -Name "Start" -Value 3 -Type DWord -Force
+                Set-ItemProperty -Path $hidKey -Name "Start" -Value 3 -Type DWord -Force -ErrorAction SilentlyContinue
             }
         }
 
@@ -126,4 +117,3 @@ try {
 } catch {
     Output-JsonResult -Success $false -Message $_.Exception.Message -ExitCode 1
 }
-

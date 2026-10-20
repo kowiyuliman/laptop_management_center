@@ -60,7 +60,13 @@ class MeshCtrlAdapter implements MeshCentralClientInterface
         }
 
         // MeshCtrl upload command places the file into the target directory specified
-        $targetDir = is_dir($remoteDestinationPath) ? $remoteDestinationPath : pathinfo($remoteDestinationPath, PATHINFO_DIRNAME);
+        $targetDir = rtrim($remoteDestinationPath, "\\/");
+        if (preg_match('/\.[a-zA-Z0-9]{1,5}$/', $targetDir)) {
+            $lastSlash = max((int)strrpos($targetDir, '\\'), (int)strrpos($targetDir, '/'));
+            if ($lastSlash > 0) {
+                $targetDir = substr($targetDir, 0, $lastSlash);
+            }
+        }
         if (empty($targetDir) || $targetDir === '.' || $targetDir === '\\') {
             $targetDir = 'C:\\Windows\\Temp';
         }
