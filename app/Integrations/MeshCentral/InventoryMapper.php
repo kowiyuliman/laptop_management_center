@@ -14,7 +14,10 @@ class InventoryMapper
         $groupId = $raw['meshid'] ?? $raw['group_id'] ?? null;
         $ip = $raw['ip'] ?? $raw['host'] ?? ($raw['agent']['ip'] ?? null);
         $os = $raw['osdesc'] ?? $raw['os'] ?? 'Microsoft Windows';
-        $online = !empty($raw['conn']) || !empty($raw['online']);
+        // Bit 0 (1) in MeshCentral's `conn` bitmask indicates an active MeshAgent connection.
+        // Values like 4 (Intel AMT only) mean the MeshAgent itself is offline.
+        $conn = isset($raw['conn']) ? (int)$raw['conn'] : 0;
+        $online = (($conn & 1) !== 0) || !empty($raw['online']);
 
         if ($online) {
             $lastSeen = now();

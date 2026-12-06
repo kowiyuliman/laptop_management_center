@@ -54,9 +54,17 @@ class InventoryService
                 $groupIdMap[$mappedGrp['mesh_group_id']] = $group->id;
             }
 
+            // Clean up groups that no longer exist in MeshCentral
+            if (!empty($groupIdMap)) {
+                DeviceGroup::where('source', 'meshcentral')
+                    ->whereNotIn('mesh_group_id', array_keys($groupIdMap))
+                    ->delete();
+            }
+
             // 2. Sync Devices
             $rawDevices = $this->meshClient->listDevices();
             $processedCount = 0;
+            $activeMeshDeviceIds = [];
 
             foreach ($rawDevices as $rawDev) {
                 $mappedDev = InventoryMapper::mapDevice($rawDev);
@@ -64,14 +72,22 @@ class InventoryService
                     continue;
                 }
 
-                $device = Device::updateOrCreate(
+                $activeMeshDeviceIds[] = $mappedDev['mesh_device_id'];
+
+                $device = Device::withTrashed()->updateOrCreate(
                     ['mesh_device_id' => $mappedDev['mesh_device_id']],
                     $mappedDev
                 );
 
-                // Attach group if mapping exists
+                if ($device->trashed()) {
+                    $device->restore();
+                }
+
+                // Attach group if mapping exists (sync strictly to reflect current group)
                 if (!empty($mappedDev['mesh_group_id']) && isset($groupIdMap[$mappedDev['mesh_group_id']])) {
-                    $device->groups()->syncWithoutDetaching([$groupIdMap[$mappedDev['mesh_group_id']]]);
+                    $device->groups()->sync([$groupIdMap[$mappedDev['mesh_group_id']]]);
+                } else {
+                    $device->groups()->detach();
                 }
 
                 // Ensure initial config state exists
@@ -96,6 +112,17 @@ class InventoryService
                 $processedCount++;
             }
 
+            // 3. Auto-Prune: Hard-delete devices in LMC that no longer exist in MeshCentral
+            // (including any previously soft-deleted records; DB foreign keys cascade cleanly)
+            $prunedCount = 0;
+            if (!empty($activeMeshDeviceIds)) {
+                $staleQuery = Device::withTrashed()->whereNotIn('mesh_device_id', $activeMeshDeviceIds);
+                $prunedCount = $staleQuery->count();
+                if ($prunedCount > 0) {
+                    $staleQuery->forceDelete();
+                }
+            }
+
             DB::commit();
 
             $syncRun->update([
@@ -110,6 +137,7 @@ class InventoryService
                 entityId: $syncRun->id,
                 metadata: [
                     'records_processed' => $processedCount,
+                    'pruned_count' => $prunedCount,
                     'groups_count' => count($groupIdMap),
                 ],
                 userId: $userId

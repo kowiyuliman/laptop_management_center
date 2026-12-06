@@ -8,10 +8,11 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Device extends Model
 {
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     protected $fillable = [
         'mesh_device_id',
@@ -65,6 +66,21 @@ class Device extends Model
     public function usbStorageState(): HasOne
     {
         return $this->hasOne(DeviceConfigState::class)->where('config_type', 'usb_storage');
+    }
+
+    public function powerActionState(): HasOne
+    {
+        return $this->hasOne(DeviceConfigState::class)->where('config_type', 'power_action');
+    }
+
+    public function powerRestartScheduleState(): HasOne
+    {
+        return $this->hasOne(DeviceConfigState::class)->where('config_type', 'power_schedule_restart');
+    }
+
+    public function powerShutdownScheduleState(): HasOne
+    {
+        return $this->hasOne(DeviceConfigState::class)->where('config_type', 'power_schedule_shutdown');
     }
 
     public function deploymentItems(): HasMany

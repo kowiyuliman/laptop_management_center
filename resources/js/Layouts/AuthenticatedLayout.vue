@@ -255,6 +255,40 @@ const confirmLogout = () => {
                     <span v-if="!isSidebarCollapsed" class="truncate">USB Storage Security</span>
                 </Link>
 
+                <Link 
+                    href="/power-actions" 
+                    title="Jadwal Restart & Shutdown"
+                    :class="[
+                        'flex items-center rounded-xl py-2.5 font-medium transition',
+                        isSidebarCollapsed ? 'justify-center px-2' : 'gap-3 px-3',
+                        isCurrent('/power-actions') 
+                            ? 'bg-white text-[#1976D2] shadow-sm font-bold' 
+                            : 'text-white/90 hover:bg-white/15 hover:text-white'
+                    ]"
+                >
+                    <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span v-if="!isSidebarCollapsed" class="truncate">Jadwal Restart & Shutdown</span>
+                </Link>
+
+                <Link 
+                    href="/software" 
+                    title="Distribusi & Siklus Aplikasi"
+                    :class="[
+                        'flex items-center rounded-xl py-2.5 font-medium transition',
+                        isSidebarCollapsed ? 'justify-center px-2' : 'gap-3 px-3',
+                        isCurrent('/software') 
+                            ? 'bg-white text-[#1976D2] shadow-sm font-bold' 
+                            : 'text-white/90 hover:bg-white/15 hover:text-white'
+                    ]"
+                >
+                    <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                    </svg>
+                    <span v-if="!isSidebarCollapsed" class="truncate">Distribusi Aplikasi</span>
+                </Link>
+
                 <!-- Group: Operasional -->
                 <div v-if="!isSidebarCollapsed" class="px-2.5 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-blue-100/80">
                     Operasional & Log

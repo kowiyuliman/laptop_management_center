@@ -172,15 +172,25 @@ class ApplyScreenLockJob implements ShouldQueue
     private function updateDeploymentProgress(Deployment $deployment): void
     {
         $total = $deployment->items()->count();
-        $finished = $deployment->items()->whereIn('status', ['succeeded', 'failed', 'cancelled'])->count();
-        $succeeded = $deployment->items()->where('status', 'succeeded')->count();
+        $pending = $deployment->items()->whereIn('status', ['pending', 'running'])->count();
 
-        if ($total > 0 && $finished === $total) {
-            $finalStatus = $succeeded === $total ? 'succeeded' : ($succeeded > 0 ? 'partial' : 'failed');
+        if ($pending === 0 && $total > 0) {
+            $failed = $deployment->items()->whereIn('status', ['failed', 'offline', 'cancelled'])->count();
+            $succeeded = $deployment->items()->where('status', 'succeeded')->count();
+
+            $finalStatus = 'succeeded';
+            if ($succeeded === 0) {
+                $finalStatus = 'failed';
+            } elseif ($failed > 0) {
+                $finalStatus = 'partial';
+            }
+
             $deployment->update([
                 'status' => $finalStatus,
                 'finished_at' => now(),
             ]);
+        } elseif ($deployment->status === 'queued') {
+            $deployment->update(['status' => 'running', 'started_at' => now()]);
         }
     }
 }

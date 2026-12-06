@@ -1,7 +1,8 @@
 <script setup>
-import { computed } from 'vue';
-import { Head, Link } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
+import { Head, Link, router } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import ComplianceTrendChart from '@/Components/ComplianceTrendChart.vue';
 
 const props = defineProps({
     totalDevices: Number,
@@ -18,7 +19,135 @@ const props = defineProps({
     wallpapersCount: Number,
     profilesCount: Number,
     groupsCount: Number,
+    deviceComplianceMatrix: {
+        type: Array,
+        default: () => [],
+    },
+    complianceSummary: {
+        type: Object,
+        default: () => ({}),
+    },
+    complianceTrend: {
+        type: Object,
+        default: () => ({ labels: [], series: [] }),
+    },
+    complianceScanPendingCount: {
+        type: Number,
+        default: 0,
+    },
 });
+
+const matrixSearch = ref('');
+const matrixRoomFilter = ref('all');
+const matrixStatusFilter = ref('all');
+const matrixConfigFilter = ref('all');
+const currentPage = ref(1);
+const perPage = 15;
+const scanningAll = ref(false);
+const scanningDeviceId = ref(null);
+
+const scanAllOnline = () => {
+    if (scanningAll.value) return;
+    scanningAll.value = true;
+    router.post('/dashboard/scan-all', {}, {
+        preserveScroll: true,
+        onFinish: () => {
+            scanningAll.value = false;
+        },
+    });
+};
+
+const stopComplianceScan = () => {
+    router.post('/dashboard/scan-stop', {}, {
+        preserveScroll: true,
+    });
+};
+
+const scanSingleDevice = (deviceId) => {
+    if (scanningDeviceId.value !== null) return;
+    scanningDeviceId.value = deviceId;
+    router.post(`/dashboard/scan/${deviceId}`, {}, {
+        preserveScroll: true,
+        onFinish: () => {
+            scanningDeviceId.value = null;
+        },
+    });
+};
+
+const availableRooms = computed(() => {
+    const rooms = new Set();
+    for (const d of props.deviceComplianceMatrix) {
+        if (d.room_number) rooms.add(d.room_number);
+    }
+    return Array.from(rooms).sort((a, b) => Number(a) - Number(b));
+});
+
+const filteredMatrix = computed(() => {
+    const q = matrixSearch.value.trim().toLowerCase();
+    return props.deviceComplianceMatrix.filter((d) => {
+        if (q) {
+            const matchHost = (d.hostname || '').toLowerCase().includes(q);
+            const matchIp = (d.ip_address || '').toLowerCase().includes(q);
+            const matchRoom = (d.room_name || '').toLowerCase().includes(q);
+            if (!matchHost && !matchIp && !matchRoom) return false;
+        }
+        if (matrixRoomFilter.value !== 'all' && String(d.room_number || '') !== String(matrixRoomFilter.value)) {
+            return false;
+        }
+        if (matrixStatusFilter.value !== 'all' && d.connection_status !== matrixStatusFilter.value) {
+            return false;
+        }
+        if (matrixConfigFilter.value === 'missing_password' && d.password?.status === 'configured') return false;
+        if (matrixConfigFilter.value === 'missing_wallpaper' && d.wallpaper?.status === 'configured') return false;
+        if (matrixConfigFilter.value === 'missing_restart' && d.restart_schedule?.status === 'active') return false;
+        if (matrixConfigFilter.value === 'missing_shutdown' && d.shutdown_schedule?.status === 'active') return false;
+        if (matrixConfigFilter.value === 'missing_lock' && d.screen_lock?.status === 'active') return false;
+        if (matrixConfigFilter.value === 'missing_usb' && d.usb_storage?.status === 'blocked') return false;
+        return true;
+    });
+});
+
+const totalPages = computed(() => Math.max(1, Math.ceil(filteredMatrix.value.length / perPage)));
+const paginatedMatrix = computed(() => {
+    const page = Math.min(currentPage.value, totalPages.value);
+    const start = (page - 1) * perPage;
+    return filteredMatrix.value.slice(start, start + perPage);
+});
+
+const resetFilters = () => {
+    matrixSearch.value = '';
+    matrixRoomFilter.value = 'all';
+    matrixStatusFilter.value = 'all';
+    matrixConfigFilter.value = 'all';
+    currentPage.value = 1;
+};
+
+const badgeClass = (state, type) => {
+    if (!state) return 'bg-slate-100 text-slate-500 border-slate-200';
+    const s = state.status;
+    if (s === 'failed') return 'bg-rose-50 text-rose-700 border-rose-200';
+    if (s === 'none') return 'bg-slate-100 text-slate-500 border-slate-200';
+    if (type === 'password') {
+        if (s === 'configured') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+        if (s === 'cleared') return 'bg-amber-50 text-amber-700 border-amber-200';
+    }
+    if (type === 'wallpaper') {
+        if (s === 'configured') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+    }
+    if (type === 'restart' || type === 'shutdown') {
+        if (s === 'active') return 'bg-indigo-50 text-indigo-700 border-indigo-200';
+        if (s === 'cancelled') return 'bg-slate-100 text-slate-500 border-slate-200';
+    }
+    if (type === 'screen_lock') {
+        if (s === 'active') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+        if (s === 'disabled') return 'bg-amber-50 text-amber-700 border-amber-200';
+    }
+    if (type === 'usb_storage') {
+        if (s === 'blocked') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+        if (s === 'unblocked') return 'bg-amber-50 text-amber-700 border-amber-200';
+    }
+    return 'bg-slate-100 text-slate-500 border-slate-200';
+};
 
 // ApexCharts Donut Chart Options (TailAdmin Style)
 const donutSeries = computed(() => [props.onlineDevices || 0, props.offlineDevices || 0]);
@@ -177,6 +306,199 @@ const formatDate = (dateString) => {
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
                         </svg>
                     </Link>
+                </div>
+            </div>
+
+            <!-- Grafik Penerapan Kebijakan Keamanan Pada Laptop -->
+            <ComplianceTrendChart
+                :trend="complianceTrend"
+                :total-devices="totalDevices || 0"
+                :online-devices="onlineDevices || 0"
+                :scanning-all="scanningAll"
+                :scan-pending-count="complianceScanPendingCount || 0"
+                @scan-all="scanAllOnline"
+                @stop-scan="stopComplianceScan"
+            />
+
+            <!-- Matriks Status Konfigurasi Laptop (Detail Per Laptop) -->
+            <div class="rounded-2xl border border-slate-200/80 bg-white shadow-2xs overflow-hidden">
+                <div class="p-6 border-b border-slate-100 space-y-4">
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-900">Detail Konfigurasi Per Laptop</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">
+                            Cari, filter, dan audit kondisi konfigurasi pada masing-masing unit laptop.
+                        </p>
+                    </div>
+
+                    <!-- Filter Bar -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                        <input
+                            v-model="matrixSearch"
+                            @input="currentPage = 1"
+                            type="text"
+                            placeholder="Cari hostname atau IP..."
+                            class="lg:col-span-2 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                        <select
+                            v-model="matrixRoomFilter"
+                            @change="currentPage = 1"
+                            class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        >
+                            <option value="all">Semua Ruangan</option>
+                            <option v-for="room in availableRooms" :key="room" :value="room">Ruangan {{ room }}</option>
+                        </select>
+                        <select
+                            v-model="matrixStatusFilter"
+                            @change="currentPage = 1"
+                            class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        >
+                            <option value="all">Semua Koneksi</option>
+                            <option value="online">Online Saja</option>
+                            <option value="offline">Offline Saja</option>
+                        </select>
+                        <select
+                            v-model="matrixConfigFilter"
+                            @change="currentPage = 1"
+                            class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        >
+                            <option value="all">Semua Konfigurasi</option>
+                            <option value="missing_password">Belum Pasang Password</option>
+                            <option value="missing_wallpaper">Belum Pasang Wallpaper</option>
+                            <option value="missing_restart">Belum Jadwal Restart</option>
+                            <option value="missing_shutdown">Belum Jadwal Shutdown</option>
+                            <option value="missing_lock">Belum Auto Lock</option>
+                            <option value="missing_usb">USB Belum Terblokir</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                <th class="py-3 px-4">Laptop</th>
+                                <th class="py-3 px-3">Koneksi</th>
+                                <th class="py-3 px-3">Password</th>
+                                <th class="py-3 px-3">Wallpaper</th>
+                                <th class="py-3 px-3">Jadwal Restart</th>
+                                <th class="py-3 px-3">Jadwal Shutdown</th>
+                                <th class="py-3 px-3">Auto Lock</th>
+                                <th class="py-3 px-3">Block USB</th>
+                                <th class="py-3 px-4 text-right">Audit</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 text-xs">
+                            <tr v-if="paginatedMatrix.length === 0">
+                                <td colspan="9" class="py-10 text-center text-slate-400">
+                                    Tidak ada laptop yang sesuai dengan filter.
+                                    <button @click="resetFilters" type="button" class="ml-1 text-blue-600 font-semibold hover:underline">Reset Filter</button>
+                                </td>
+                            </tr>
+                            <tr v-for="dev in paginatedMatrix" :key="dev.id" class="hover:bg-slate-50/70 transition">
+                                <td class="py-3 px-4">
+                                    <Link :href="`/devices/${dev.id}`" class="font-bold text-slate-900 hover:text-blue-600 block">
+                                        {{ dev.hostname }}
+                                    </Link>
+                                    <span class="text-[11px] font-mono text-slate-400">
+                                        {{ dev.ip_address || '—' }}<template v-if="dev.room_name"> · {{ dev.room_name }}</template>
+                                    </span>
+                                </td>
+                                <td class="py-3 px-3">
+                                    <span
+                                        :class="[
+                                            'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase',
+                                            dev.connection_status === 'online' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'
+                                        ]"
+                                    >
+                                        <span :class="['w-1.5 h-1.5 rounded-full', dev.connection_status === 'online' ? 'bg-emerald-500' : 'bg-slate-400']"></span>
+                                        {{ dev.connection_status === 'online' ? 'Online' : 'Offline' }}
+                                    </span>
+                                </td>
+                                <td class="py-3 px-3">
+                                    <span :class="['inline-block px-2 py-0.5 rounded-md border text-[11px] font-semibold', badgeClass(dev.password, 'password')]">
+                                        {{ dev.password?.label || 'Belum' }}
+                                    </span>
+                                    <span v-if="dev.password?.detail" class="block text-[10px] text-slate-400 mt-0.5 truncate max-w-[120px]">
+                                        {{ dev.password.detail }}
+                                    </span>
+                                </td>
+                                <td class="py-3 px-3">
+                                    <span :class="['inline-block px-2 py-0.5 rounded-md border text-[11px] font-semibold', badgeClass(dev.wallpaper, 'wallpaper')]">
+                                        {{ dev.wallpaper?.label || 'Belum' }}
+                                    </span>
+                                    <span v-if="dev.wallpaper?.detail" class="block text-[10px] text-slate-400 mt-0.5 truncate max-w-[120px]">
+                                        {{ dev.wallpaper.detail }}
+                                    </span>
+                                </td>
+                                <td class="py-3 px-3">
+                                    <span :class="['inline-block px-2 py-0.5 rounded-md border text-[11px] font-semibold', badgeClass(dev.restart_schedule, 'restart')]">
+                                        {{ dev.restart_schedule?.label || 'Belum' }}
+                                    </span>
+                                    <span v-if="dev.restart_schedule?.detail" class="block text-[10px] text-slate-400 mt-0.5">
+                                        {{ dev.restart_schedule.detail }}
+                                    </span>
+                                </td>
+                                <td class="py-3 px-3">
+                                    <span :class="['inline-block px-2 py-0.5 rounded-md border text-[11px] font-semibold', badgeClass(dev.shutdown_schedule, 'shutdown')]">
+                                        {{ dev.shutdown_schedule?.label || 'Belum' }}
+                                    </span>
+                                    <span v-if="dev.shutdown_schedule?.detail" class="block text-[10px] text-slate-400 mt-0.5">
+                                        {{ dev.shutdown_schedule.detail }}
+                                    </span>
+                                </td>
+                                <td class="py-3 px-3">
+                                    <span :class="['inline-block px-2 py-0.5 rounded-md border text-[11px] font-semibold', badgeClass(dev.screen_lock, 'screen_lock')]">
+                                        {{ dev.screen_lock?.label || 'Belum' }}
+                                    </span>
+                                </td>
+                                <td class="py-3 px-3">
+                                    <span :class="['inline-block px-2 py-0.5 rounded-md border text-[11px] font-semibold', badgeClass(dev.usb_storage, 'usb_storage')]">
+                                        {{ dev.usb_storage?.label || 'Belum' }}
+                                    </span>
+                                </td>
+                                <td class="py-3 px-4 text-right">
+                                    <button
+                                        @click="scanSingleDevice(dev.id)"
+                                        :disabled="dev.connection_status !== 'online' || scanningDeviceId !== null"
+                                        type="button"
+                                        class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+                                        :title="dev.connection_status === 'online' ? 'Scan kondisi aktual di Windows' : 'Laptop sedang offline'"
+                                    >
+                                        <svg :class="['w-3 h-3 text-blue-600', scanningDeviceId === dev.id ? 'animate-spin' : '']" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                                        </svg>
+                                        <span>{{ scanningDeviceId === dev.id ? '...' : 'Scan' }}</span>
+                                    </button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Pagination Footer -->
+                <div class="px-6 py-3 border-t border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-slate-500">
+                    <span>
+                        Menampilkan <strong>{{ paginatedMatrix.length }}</strong> dari <strong>{{ filteredMatrix.length }}</strong> laptop
+                    </span>
+                    <div v-if="totalPages > 1" class="flex items-center gap-1.5">
+                        <button
+                            @click="currentPage = Math.max(1, currentPage - 1)"
+                            :disabled="currentPage <= 1"
+                            type="button"
+                            class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 font-semibold disabled:opacity-40 hover:bg-slate-50 transition"
+                        >
+                            &laquo; Prev
+                        </button>
+                        <span class="px-2 font-semibold text-slate-700">Hal {{ currentPage }} / {{ totalPages }}</span>
+                        <button
+                            @click="currentPage = Math.min(totalPages, currentPage + 1)"
+                            :disabled="currentPage >= totalPages"
+                            type="button"
+                            class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 font-semibold disabled:opacity-40 hover:bg-slate-50 transition"
+                        >
+                            Next &raquo;
+                        </button>
+                    </div>
                 </div>
             </div>
 

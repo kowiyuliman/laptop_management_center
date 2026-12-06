@@ -25,7 +25,8 @@ function Output-JsonResult {
         data      = $Data
     }
     Write-Output (ConvertTo-Json -InputObject $payload -Compress)
-    exit $ExitCode
+    [Console]::Out.Flush()
+    [System.Environment]::Exit($ExitCode)
 }
 
 try {
@@ -117,3 +118,6 @@ try {
 } catch {
     Output-JsonResult -Success $false -Message $_.Exception.Message -ExitCode 1
 }
+
+[Console]::Out.Flush()
+[System.Environment]::Exit(0)

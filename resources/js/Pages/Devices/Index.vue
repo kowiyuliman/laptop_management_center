@@ -25,8 +25,6 @@ const props = defineProps({
 
 const filterForm = ref({
     search: props.filters.search || '',
-    ip: props.filters.ip || '',
-    mac: props.filters.mac || '',
     room: props.filters.room || '',
     status: props.filters.status || '',
     group_id: props.filters.group_id || '',
@@ -48,8 +46,6 @@ const filterByRoom = (roomNumber) => {
 const resetFilters = () => {
     filterForm.value = {
         search: '',
-        ip: '',
-        mac: '',
         room: '',
         status: '',
         group_id: '',
@@ -120,47 +116,19 @@ const formatTimeAgo = (dateStr) => {
             <!-- Filter & Search Bar -->
             <div class="bg-white p-4.5 rounded-2xl border border-slate-200/90 shadow-2xs space-y-3">
                 <form @submit.prevent="applyFilters" class="space-y-3">
-                    <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
-                        <!-- Search Hostname / User / Mesh ID -->
-                        <div class="md:col-span-4 relative">
-                            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                                </svg>
-                            </div>
-                            <input
-                                v-model="filterForm.search"
-                                type="text"
-                                placeholder="Cari Hostname, User, Mesh ID..."
-                                class="w-full pl-10 pr-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                            />
+                    <!-- Search Bar (Hostname, User, IP, MAC, Mesh ID) -->
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                            </svg>
                         </div>
-
-                        <!-- Specific IP Filter -->
-                        <div class="md:col-span-4 relative">
-                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400 font-mono text-[11px]">
-                                IP:
-                            </div>
-                            <input
-                                v-model="filterForm.ip"
-                                type="text"
-                                placeholder="Contoh: 192.168.2.18 atau 192.168.13"
-                                class="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                            />
-                        </div>
-
-                        <!-- Specific MAC Filter -->
-                        <div class="md:col-span-4 relative">
-                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400 font-mono text-[11px]">
-                                MAC:
-                            </div>
-                            <input
-                                v-model="filterForm.mac"
-                                type="text"
-                                placeholder="Contoh: 00:50:56:..."
-                                class="w-full pl-12 pr-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                            />
-                        </div>
+                        <input
+                            v-model="filterForm.search"
+                            type="text"
+                            placeholder="Cari Hostname, User, IP Address, MAC, atau Mesh ID..."
+                            class="w-full pl-10 pr-4 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
+                        />
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3 pt-2.5 border-t border-slate-100">

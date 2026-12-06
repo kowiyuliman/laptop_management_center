@@ -10,6 +10,7 @@ return [
     'driver' => env('MESHCENTRAL_DRIVER', 'mock'),
 
     'url' => env('MESHCENTRAL_URL', 'https://127.0.0.1:443'),
+    'fallback_url' => env('MESHCENTRAL_FALLBACK_URL', 'https://192.168.200.3'),
     'user' => env('MESHCENTRAL_USER', 'admin'),
     'password' => env('MESHCENTRAL_PASSWORD', ''),
     'ignore_tls' => env('MESHCENTRAL_IGNORE_TLS', true),

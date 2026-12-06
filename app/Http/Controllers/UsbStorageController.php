@@ -48,6 +48,7 @@ class UsbStorageController extends Controller
             ->values();
 
         $blockedCount = DeviceConfigState::where('config_type', 'usb_storage')
+            ->whereIn('device_id', Device::select('id'))
             ->where('desired_config->action', 'block')
             ->count();
 
@@ -69,13 +70,52 @@ class UsbStorageController extends Controller
 
     public function deploy(Request $request, DeploymentService $deploymentService)
     {
+        // Support both target_group_ids array and single target_group_id
+        if ($request->filled('target_group_id')) {
+            $groupIds = (array)$request->input('target_group_ids', []);
+            $groupIds[] = $request->input('target_group_id');
+            $request->merge(['target_group_ids' => array_values(array_unique($groupIds))]);
+        }
+
+        // Support both target_device_ids array and single target_device_id
+        if ($request->filled('target_device_id')) {
+            $deviceIds = (array)$request->input('target_device_ids', []);
+            $deviceIds[] = $request->input('target_device_id');
+            $request->merge(['target_device_ids' => array_values(array_unique($deviceIds))]);
+        }
+
         $request->validate([
             'action' => ['required', 'in:block,unblock'],
             'target_type' => ['required', 'in:all,room,group,devices'],
             'target_room_number' => ['nullable', 'required_if:target_type,room'],
-            'target_group_ids' => ['nullable', 'array', 'required_if:target_type,group'],
-            'target_device_ids' => ['nullable', 'array', 'required_if:target_type,devices', 'min:1'],
+            'target_group_ids' => ['nullable', 'array'],
+            'target_device_ids' => ['nullable', 'array'],
         ]);
+
+        // Validation for group target
+        if ($request->input('target_type') === 'group') {
+            $targetGroupIds = array_filter((array)$request->input('target_group_ids', []));
+            if (empty($targetGroupIds)) {
+                $firstGroup = DeviceGroup::first();
+                if ($firstGroup) {
+                    $targetGroupIds = [$firstGroup->id];
+                } else {
+                    return back()->withErrors(['target_group_ids' => 'Silakan pilih minimal satu grup sasaran.']);
+                }
+            }
+        } else {
+            $targetGroupIds = (array)$request->input('target_group_ids', []);
+        }
+
+        // Validation for devices target
+        if ($request->input('target_type') === 'devices') {
+            $targetDeviceIds = array_filter((array)$request->input('target_device_ids', []));
+            if (empty($targetDeviceIds)) {
+                return back()->withErrors(['target_device_ids' => 'Silakan pilih minimal satu perangkat laptop.']);
+            }
+        } else {
+            $targetDeviceIds = (array)$request->input('target_device_ids', []);
+        }
 
         $action = $request->input('action', 'block');
 
@@ -87,13 +127,18 @@ class UsbStorageController extends Controller
             $flashMsg = 'Pembukaan blokir penyimpanan USB berhasil dijadwalkan ke antrean deployment.';
         }
 
-        $roomTitle = '';
+        $scopeTitle = '';
         if ($request->input('target_type') === 'room') {
             $roomNum = $request->input('target_room_number');
-            $roomTitle = " (Ruangan {$roomNum})";
+            $scopeTitle = " (Ruangan {$roomNum})";
+        } elseif ($request->input('target_type') === 'group') {
+            $groupNames = DeviceGroup::whereIn('id', $targetGroupIds)->pluck('name')->toArray();
+            if (!empty($groupNames)) {
+                $scopeTitle = " (Grup " . implode(', ', $groupNames) . ")";
+            }
         }
 
-        $title = "{$actionTitle}{$roomTitle}";
+        $title = "{$actionTitle}{$scopeTitle}";
 
         $payload = [
             'action' => $action,
@@ -105,8 +150,8 @@ class UsbStorageController extends Controller
             title: $title,
             targetType: $request->input('target_type'),
             targetRoomNumber: $request->filled('target_room_number') ? (string)$request->input('target_room_number') : null,
-            targetGroupIds: $request->input('target_group_ids', []),
-            targetDeviceIds: $request->input('target_device_ids', []),
+            targetGroupIds: $targetGroupIds,
+            targetDeviceIds: $targetDeviceIds,
             payload: $payload,
             userId: auth()->id(),
             autoApprove: true

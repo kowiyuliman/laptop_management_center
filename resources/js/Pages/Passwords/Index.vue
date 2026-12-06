@@ -40,6 +40,8 @@ const deployForm = useForm({
     account_type: 'user',
     custom_username: '',
     password: 'mptb1234',
+    old_password: '',
+    max_password_age_days: 30,
     must_change_at_logon: true,
     user_cannot_change_password: false,
     password_never_expires: false,
@@ -52,13 +54,27 @@ const deployForm = useForm({
 const openModal = (type) => {
     actionType.value = type;
     deployForm.action_type = type;
+    deployForm.old_password = '';
     if (type === 'reset_default') {
         deployForm.password = defaultPass;
+        deployForm.max_password_age_days = 30;
         deployForm.must_change_at_logon = true;
+        deployForm.user_cannot_change_password = false;
+        deployForm.password_never_expires = (deployForm.account_type === 'administrator');
+    } else if (type === 'update_policy') {
+        deployForm.password = '';
+        deployForm.max_password_age_days = 60;
+        deployForm.must_change_at_logon = false;
+        deployForm.user_cannot_change_password = false;
+        deployForm.password_never_expires = (deployForm.account_type === 'administrator');
+    } else if (type === 'unlock') {
+        deployForm.password = '';
+        deployForm.must_change_at_logon = false;
         deployForm.user_cannot_change_password = false;
         deployForm.password_never_expires = (deployForm.account_type === 'administrator');
     } else if (type === 'clear') {
         deployForm.password = '';
+        deployForm.max_password_age_days = 0;
         deployForm.must_change_at_logon = false;
         deployForm.user_cannot_change_password = false;
         deployForm.password_never_expires = true;
@@ -66,6 +82,7 @@ const openModal = (type) => {
         if (!deployForm.password || deployForm.password === defaultPass) {
             generateRandomPassword();
         }
+        deployForm.max_password_age_days = 30;
         deployForm.must_change_at_logon = false;
         deployForm.user_cannot_change_password = deployForm.account_type === 'user';
         deployForm.password_never_expires = (deployForm.account_type === 'administrator');
@@ -78,9 +95,21 @@ watch(() => deployForm.account_type, (newVal) => {
     if (newVal === 'administrator') {
         deployForm.password_never_expires = true;
         deployForm.user_cannot_change_password = false;
+        deployForm.max_password_age_days = 0;
     } else {
         deployForm.password_never_expires = false;
         deployForm.user_cannot_change_password = true;
+        if (deployForm.max_password_age_days === 0) {
+            deployForm.max_password_age_days = 30;
+        }
+    }
+});
+
+watch(() => deployForm.max_password_age_days, (val) => {
+    if (val === 0) {
+        deployForm.password_never_expires = true;
+    } else {
+        deployForm.password_never_expires = false;
     }
 });
 
@@ -220,7 +249,31 @@ const formatDate = (dateStr) => {
                         <span>Ubah Sandi Baru</span>
                     </button>
 
-                    <!-- Tombol 3: Hapus Sandi -->
+                    <!-- Tombol 3: Ubah Masa Aktif Saja -->
+                    <button
+                        @click="openModal('update_policy')"
+                        type="button"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-semibold shadow-xs transition"
+                    >
+                        <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <span>Ubah Masa Aktif</span>
+                    </button>
+
+                    <!-- Tombol 4: Buka Kunci Akun (Unlock Only) -->
+                    <button
+                        @click="openModal('unlock')"
+                        type="button"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-semibold shadow-xs transition"
+                    >
+                        <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z" />
+                        </svg>
+                        <span>Buka Kunci Akun</span>
+                    </button>
+
+                    <!-- Tombol 5: Hapus Sandi -->
                     <button
                         @click="openModal('clear')"
                         type="button"
@@ -493,12 +546,12 @@ const formatDate = (dateStr) => {
                     </div>
 
                     <!-- Mode Switcher Tabs -->
-                    <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-1 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
                         <button
                             type="button"
                             @click="openModal('reset_default')"
                             :class="[
-                                'py-2 px-2.5 rounded-lg transition text-center',
+                                'py-2 px-2 rounded-lg transition text-center',
                                 actionType === 'reset_default' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
                             ]"
                         >
@@ -508,7 +561,7 @@ const formatDate = (dateStr) => {
                             type="button"
                             @click="openModal('set')"
                             :class="[
-                                'py-2 px-2.5 rounded-lg transition text-center',
+                                'py-2 px-2 rounded-lg transition text-center',
                                 actionType === 'set' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
                             ]"
                         >
@@ -516,9 +569,29 @@ const formatDate = (dateStr) => {
                         </button>
                         <button
                             type="button"
+                            @click="openModal('update_policy')"
+                            :class="[
+                                'py-2 px-2 rounded-lg transition text-center',
+                                actionType === 'update_policy' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                            ]"
+                        >
+                            Ubah Masa Aktif
+                        </button>
+                        <button
+                            type="button"
+                            @click="openModal('unlock')"
+                            :class="[
+                                'py-2 px-2 rounded-lg transition text-center',
+                                actionType === 'unlock' ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                            ]"
+                        >
+                            Buka Kunci
+                        </button>
+                        <button
+                            type="button"
                             @click="openModal('clear')"
                             :class="[
-                                'py-2 px-2.5 rounded-lg transition text-center',
+                                'py-2 px-2 rounded-lg transition text-center',
                                 actionType === 'clear' ? 'bg-white text-rose-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
                             ]"
                         >
@@ -610,10 +683,71 @@ const formatDate = (dateStr) => {
                                     </ul>
                                 </div>
                             </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Masa Berlaku Sandi Baru:</label>
+                                <select
+                                    v-model="deployForm.max_password_age_days"
+                                    class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                >
+                                    <option :value="30">30 Hari (Standar Keamanan / 1 Bulan)</option>
+                                    <option :value="60">60 Hari (2 Bulan)</option>
+                                    <option :value="90">90 Hari (3 Bulan)</option>
+                                    <option :value="180">180 Hari (6 Bulan)</option>
+                                    <option :value="0">Permanen (Tidak Pernah Kedaluwarsa)</option>
+                                </select>
+                            </div>
+
                             <label class="flex items-center gap-2 text-xs font-semibold text-slate-800 p-2.5 bg-slate-50 rounded-xl border border-slate-200">
                                 <input type="checkbox" checked disabled class="rounded text-blue-600" />
                                 <span>Wajib ganti password saat login pertama (User must change password at next logon)</span>
                             </label>
+                        </div>
+
+                        <!-- Update Policy Content (Ubah Masa Aktif Saja - Zero Impact) -->
+                        <div v-if="actionType === 'update_policy'" class="space-y-3">
+                            <div class="p-3.5 bg-indigo-50 border border-indigo-200 rounded-xl space-y-2">
+                                <div class="font-bold flex items-center gap-1.5 text-indigo-950 text-xs">
+                                    <svg class="w-4 h-4 text-indigo-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                    <span>Pembaruan Masa Aktif Tanpa Mengubah Kata Sandi</span>
+                                </div>
+                                <p class="text-[11px] text-indigo-900 leading-relaxed">
+                                    Kebijakan ini hanya memperbarui tanggal kedaluwarsa sistem Windows. <strong>Kata sandi yang sedang digunakan saat ini TIDAK AKAN BERUBAH</strong>. Sesi Google Chrome, email, dan pekerjaan pengguna dijamin 100% aman dan tidak akan ter-logout.
+                                </p>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                                    2. Pilih Durasi Masa Aktif Baru
+                                </label>
+                                <select
+                                    v-model="deployForm.max_password_age_days"
+                                    class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                >
+                                    <option :value="30">30 Hari (Standar Keamanan / 1 Bulan)</option>
+                                    <option :value="60">60 Hari (2 Bulan)</option>
+                                    <option :value="90">90 Hari (3 Bulan)</option>
+                                    <option :value="180">180 Hari (6 Bulan)</option>
+                                    <option :value="0">Permanen (Tidak Pernah Kedaluwarsa)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Unlock Account Content (Buka Kunci Akun Saja - Zero Impact) -->
+                        <div v-if="actionType === 'unlock'" class="space-y-3">
+                            <div class="p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl space-y-2">
+                                <div class="font-bold flex items-center gap-1.5 text-emerald-950 text-xs">
+                                    <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z" />
+                                    </svg>
+                                    <span>Pelepasan Status Kunci (Unlock Account Only)</span>
+                                </div>
+                                <p class="text-[11px] text-emerald-900 leading-relaxed">
+                                    Aksi ini akan <strong>membuka akun Windows yang terkunci</strong> (akibat salah ketik kata sandi berulang kali / Caps Lock aktif). <strong>Kata sandi pengguna saat ini TIDAK AKAN DIUBAH</strong>. Sesi Google Chrome, email kantor, dan pekerjaan pengguna dijamin 100% aman dan tidak akan logout.
+                                </p>
+                            </div>
                         </div>
 
                         <!-- Clear Password Content -->
@@ -677,6 +811,21 @@ const formatDate = (dateStr) => {
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18" />
                                     </svg>
                                 </button>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">
+                                    Kata Sandi Lama (Opsional)
+                                </label>
+                                <input
+                                    type="password"
+                                    v-model="deployForm.old_password"
+                                    placeholder="Kosongkan jika sebelumnya tanpa password atau password standar..."
+                                    class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                />
+                                <p class="text-[10px] text-slate-500 mt-1">
+                                    Jika laptop sebelumnya tidak memiliki password (blank) atau memakai password standar kantor (mptb1234), biarkan kosong. Sistem otomatis mendeteksi agar sesi Chrome/email tidak logout.
+                                </p>
                             </div>
 
                             <!-- Live Password Complexity Validator Checklist -->
@@ -774,26 +923,28 @@ const formatDate = (dateStr) => {
                                     </div>
                                     <span class="text-[10px] font-bold text-purple-700 bg-purple-100 px-2 py-0.5 rounded uppercase tracking-wider">Admin</span>
                                 </div>
-                                <div v-else class="p-2.5 bg-blue-50/70 border border-blue-200 rounded-xl space-y-1.5 text-xs">
+                                <div v-else class="p-2.5 bg-blue-50/70 border border-blue-200 rounded-xl space-y-2 text-xs">
                                     <div class="flex items-center justify-between">
                                         <span class="font-semibold text-blue-950 flex items-center gap-1.5">
                                             <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                                             </svg>
-                                            <span>Masa Berlaku Kata Sandi User:</span>
+                                            <span>Masa Berlaku Kata Sandi:</span>
                                         </span>
                                         <span class="text-[10px] font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded-full">
-                                            {{ deployForm.password_never_expires ? 'Tidak Kedaluwarsa' : '30 Hari' }}
+                                            {{ deployForm.max_password_age_days === 0 ? 'Tidak Kedaluwarsa' : deployForm.max_password_age_days + ' Hari' }}
                                         </span>
                                     </div>
-                                    <label class="flex items-center gap-2 cursor-pointer text-[11px] text-slate-700 pt-0.5">
-                                        <input
-                                            type="checkbox"
-                                            v-model="deployForm.password_never_expires"
-                                            class="rounded text-blue-600 focus:ring-blue-500"
-                                        />
-                                        <span>Pengecualian: Sandi tidak pernah kedaluwarsa (Default: rotasi tiap <strong>30 hari</strong>)</span>
-                                    </label>
+                                    <select
+                                        v-model="deployForm.max_password_age_days"
+                                        class="w-full px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    >
+                                        <option :value="30">30 Hari (Standar Keamanan / 1 Bulan)</option>
+                                        <option :value="60">60 Hari (2 Bulan)</option>
+                                        <option :value="90">90 Hari (3 Bulan)</option>
+                                        <option :value="180">180 Hari (6 Bulan)</option>
+                                        <option :value="0">Permanen (Tidak Pernah Kedaluwarsa)</option>
+                                    </select>
                                 </div>
                             </div>
                         </div>
@@ -955,6 +1106,22 @@ const formatDate = (dateStr) => {
                                 class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-semibold shadow-xs transition"
                             >
                                 {{ deployForm.processing ? 'Memproses...' : 'Hapus Sandi Sekarang' }}
+                            </button>
+                            <button
+                                v-else-if="actionType === 'update_policy'"
+                                :disabled="deployForm.processing"
+                                type="submit"
+                                class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold shadow-xs transition"
+                            >
+                                {{ deployForm.processing ? 'Memproses...' : 'Perbarui Masa Aktif Sekarang' }}
+                            </button>
+                            <button
+                                v-else-if="actionType === 'unlock'"
+                                :disabled="deployForm.processing"
+                                type="submit"
+                                class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold shadow-xs transition"
+                            >
+                                {{ deployForm.processing ? 'Memproses...' : 'Buka Kunci Akun Sekarang' }}
                             </button>
                             <button
                                 v-else

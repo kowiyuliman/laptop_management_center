@@ -2267,7 +2267,24 @@ function serverConnect() {
                 }
                 break;
             }
-            case 'msg': // SHELL
+            case 'msg': {
+                if (settings.cmd == 'runcommand') {
+                    if (data.type == 'console' && typeof data.value == 'string') {
+                        if (data.value.indexOf('already busy') != -1) {
+                            console.error('Agent error: Perangkat target sedang sibuk menjalankan proses lain (' + data.value.trim() + ').');
+                            process.exit(1);
+                        }
+                    } else if (data.type == 'runcommands') {
+                        if ((data.responseid == 'meshctrl') || (data.responseid == RUNCOMMAND_RESPONSE_ID)) {
+                            if (data.result != null) {
+                                console.log(data.result);
+                            }
+                            process.exit(0);
+                        }
+                    }
+                }
+                break;
+            }
             case 'toast': // TOAST
             case 'adduser': // ADDUSER
             case 'edituser': // EDITUSER

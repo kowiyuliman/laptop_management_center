@@ -242,7 +242,7 @@ class ApplyWallpaperJob implements ShouldQueue
         $pending = $deployment->items()->whereIn('status', ['pending', 'running'])->count();
 
         if ($pending === 0 && $total > 0) {
-            $failed = $deployment->items()->whereIn('status', ['failed', 'offline'])->count();
+            $failed = $deployment->items()->whereIn('status', ['failed', 'offline', 'cancelled'])->count();
             $succeeded = $deployment->items()->where('status', 'succeeded')->count();
 
             $finalStatus = 'succeeded';

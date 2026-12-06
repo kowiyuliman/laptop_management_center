@@ -41,6 +41,10 @@ class ProcessDeploymentJob implements ShouldQueue
                     ApplyScreenLockJob::dispatch($item->id);
                 } elseif ($deployment->type === 'usb_storage') {
                     ApplyUsbStorageJob::dispatch($item->id);
+                } elseif ($deployment->type === 'power_action') {
+                    ApplyPowerActionJob::dispatch($item->id);
+                } elseif ($deployment->type === 'software') {
+                    ApplySoftwareJob::dispatch($item->id);
                 }
             }
         }

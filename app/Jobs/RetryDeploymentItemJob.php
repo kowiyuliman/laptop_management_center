@@ -40,6 +40,10 @@ class RetryDeploymentItemJob implements ShouldQueue
             ApplyScreenLockJob::dispatch($item->id);
         } elseif ($item->deployment->type === 'usb_storage') {
             ApplyUsbStorageJob::dispatch($item->id);
+        } elseif ($item->deployment->type === 'power_action') {
+            ApplyPowerActionJob::dispatch($item->id);
+        } elseif ($item->deployment->type === 'software') {
+            ApplySoftwareJob::dispatch($item->id);
         }
     }
 }

@@ -178,18 +178,26 @@ class ApplyUsbStorageJob implements ShouldQueue
 
     private function updateDeploymentProgress(Deployment $deployment): void
     {
-        $items = $deployment->items()->get();
-        $total = $items->count();
-        $pending = $items->whereIn('status', ['pending', 'running'])->count();
-        $succeeded = $items->where('status', 'succeeded')->count();
-        $failed = $items->whereIn('status', ['failed', 'offline'])->count();
+        $total = $deployment->items()->count();
+        $pending = $deployment->items()->whereIn('status', ['pending', 'running'])->count();
 
-        if ($pending === 0) {
-            $finalStatus = $failed === 0 ? 'succeeded' : ($succeeded > 0 ? 'partially_succeeded' : 'failed');
+        if ($pending === 0 && $total > 0) {
+            $failed = $deployment->items()->whereIn('status', ['failed', 'offline', 'cancelled'])->count();
+            $succeeded = $deployment->items()->where('status', 'succeeded')->count();
+
+            $finalStatus = 'succeeded';
+            if ($succeeded === 0) {
+                $finalStatus = 'failed';
+            } elseif ($failed > 0) {
+                $finalStatus = 'partial';
+            }
+
             $deployment->update([
                 'status' => $finalStatus,
                 'finished_at' => now(),
             ]);
+        } elseif ($deployment->status === 'queued') {
+            $deployment->update(['status' => 'running', 'started_at' => now()]);
         }
     }
 }

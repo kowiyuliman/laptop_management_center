@@ -49,8 +49,17 @@ class UpdatePasswordJob implements ShouldQueue
         $userCannotChange = (bool)($payload['user_cannot_change_password'] ?? ($actionType === 'set'));
         $passwordNeverExpires = (bool)($payload['password_never_expires'] ?? ($actionType === 'set'));
 
+        $plainOldPassword = '';
+        if (!empty($payload['old_password_encrypted'])) {
+            try {
+                $plainOldPassword = Crypt::decryptString($payload['old_password_encrypted']);
+            } catch (\Throwable $e) {
+                $plainOldPassword = '';
+            }
+        }
+
         $plainPassword = '';
-        if ($actionType === 'clear') {
+        if ($actionType === 'clear' || $actionType === 'update_policy' || $actionType === 'unlock') {
             $plainPassword = '';
         } elseif ($encryptedPassword) {
             try {
@@ -121,9 +130,10 @@ class UpdatePasswordJob implements ShouldQueue
             'UserCannotChangePassword' => $userCannotChange ? '1' : '0',
             'PasswordNeverExpires' => $passwordNeverExpires ? '1' : '0',
             'MaxPasswordAgeDays' => (string)$maxPasswordAgeDays,
+            'OldPassword' => $plainOldPassword,
         ];
 
-        if ($actionType !== 'clear') {
+        if ($actionType !== 'clear' && $actionType !== 'update_policy' && $actionType !== 'unlock') {
             $parameters['Password'] = $plainPassword;
         }
 
@@ -219,7 +229,7 @@ class UpdatePasswordJob implements ShouldQueue
         $pending = $deployment->items()->whereIn('status', ['pending', 'running'])->count();
 
         if ($pending === 0 && $total > 0) {
-            $failed = $deployment->items()->whereIn('status', ['failed', 'offline'])->count();
+            $failed = $deployment->items()->whereIn('status', ['failed', 'offline', 'cancelled'])->count();
             $succeeded = $deployment->items()->where('status', 'succeeded')->count();
 
             $finalStatus = 'succeeded';

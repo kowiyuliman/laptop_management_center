@@ -20,7 +20,8 @@ class AppServiceProvider extends ServiceProvider
                     password: config('meshcentral.password'),
                     meshCtrlPath: config('meshcentral.meshctrl_path', 'meshctrl'),
                     ignoreTls: config('meshcentral.ignore_tls', true),
-                    timeout: config('meshcentral.timeout', 60)
+                    timeout: config('meshcentral.timeout', 60),
+                    fallbackUrl: config('meshcentral.fallback_url')
                 );
             }
 

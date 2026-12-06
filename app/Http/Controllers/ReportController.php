@@ -93,29 +93,58 @@ class ReportController extends Controller
         }, 200, $headers);
     }
 
-    public function exportDeploymentCsv($id): StreamedResponse
+    public function exportDeploymentCsv(Request $request, $id): StreamedResponse
     {
         $deployment = Deployment::findOrFail($id);
+        $statusFilter = $request->query('status');
+
+        $query = $deployment->items()->with('device');
+
+        $fileSuffix = 'all';
+        if ($statusFilter === 'problem' || $statusFilter === 'failed_offline' || $statusFilter === 'failed_or_offline') {
+            $query->whereIn('status', ['failed', 'offline']);
+            $fileSuffix = 'failed-offline';
+        } elseif (in_array($statusFilter, ['failed', 'offline', 'succeeded', 'cancelled', 'pending', 'running'])) {
+            $query->where('status', $statusFilter);
+            $fileSuffix = $statusFilter;
+        }
+
         $headers = [
             'Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => "attachment; filename=\"deployment-{$deployment->id}-report.csv\"",
+            'Content-Disposition' => "attachment; filename=\"deployment-{$deployment->id}-{$fileSuffix}-report.csv\"",
         ];
 
-        return response()->stream(function () use ($deployment) {
+        return response()->stream(function () use ($query) {
             $handle = fopen('php://output', 'w');
-            fputcsv($handle, ['Device Hostname', 'Mesh ID', 'Status', 'Attempts', 'Started At', 'Finished At', 'Error Code', 'Error Message']);
+            fputs($handle, "\xEF\xBB\xBF"); // UTF-8 BOM for Microsoft Excel
+            fputcsv($handle, [
+                'Hostname',
+                'IP Address',
+                'Mesh Device ID',
+                'OS',
+                'Online Status',
+                'Execution Status',
+                'Attempts',
+                'Started At',
+                'Finished At',
+                'Error Code',
+                'Error Message',
+            ]);
 
-            $deployment->items()->with('device')->chunk(100, function ($items) use ($handle) {
+            $query->chunk(100, function ($items) use ($handle) {
                 foreach ($items as $item) {
                     fputcsv($handle, [
-                        $item->device?->hostname,
-                        $item->device?->mesh_device_id,
+                        $item->device?->hostname ?? "Device #{$item->device_id}",
+                        $item->device?->ip_address ?? '—',
+                        $item->device?->mesh_device_id ?? '—',
+                        $item->device?->os_name ?? '—',
+                        $item->device?->is_online ? 'Online' : 'Offline',
                         $item->status,
                         $item->attempt_count,
-                        $item->started_at?->toIso8601String(),
-                        $item->finished_at?->toIso8601String(),
-                        $item->last_error_code,
-                        $item->last_error_message,
+                        $item->started_at?->toIso8601String() ?? '—',
+                        $item->finished_at?->toIso8601String() ?? '—',
+                        $item->last_error_code ?? '—',
+                        $item->last_error_message ?? '—',
                     ]);
                 }
             });

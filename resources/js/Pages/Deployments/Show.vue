@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { Head, Link, router } from '@inertiajs/vue3'
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue'
 import Pagination from '@/Components/Pagination.vue'
@@ -14,23 +14,60 @@ const props = defineProps({
 const searchQuery = ref(props.filters?.search || '')
 let pollTimer = null
 
-onMounted(() => {
-    if (
-        ['queued', 'running'].includes(props.deployment.status) ||
-        (props.stats && props.stats.pending > 0)
-    ) {
-        pollTimer = setInterval(() => {
-            router.reload({
-                only: ['deployment', 'items', 'stats'],
-                preserveScroll: true,
-            })
-        }, 5000)
+const effectiveStatus = computed(() => {
+    if (props.stats && props.stats.total > 0 && props.stats.pending === 0) {
+        if (props.stats.succeeded === props.stats.total) return 'succeeded'
+        if (props.stats.succeeded === 0) return 'failed'
+        return 'partial'
     }
+    if (props.deployment.status === 'partially_succeeded') return 'partial'
+    return props.deployment.status
+})
+
+const isProcessing = computed(() => {
+    return ['queued', 'running'].includes(props.deployment.status) && (props.stats?.pending > 0)
+})
+
+function syncPolling() {
+    if (isProcessing.value) {
+        if (!pollTimer) {
+            pollTimer = setInterval(() => {
+                router.reload({
+                    only: ['deployment', 'items', 'stats'],
+                    preserveScroll: true,
+                    onSuccess: (page) => {
+                        const curPending = page.props.stats?.pending ?? 0
+                        const curStatus = page.props.deployment?.status
+                        if (curPending === 0 || !['queued', 'running'].includes(curStatus)) {
+                            if (pollTimer) {
+                                clearInterval(pollTimer)
+                                pollTimer = null
+                            }
+                        }
+                    },
+                })
+            }, 2500)
+        }
+    } else {
+        if (pollTimer) {
+            clearInterval(pollTimer)
+            pollTimer = null
+        }
+    }
+}
+
+onMounted(() => {
+    syncPolling()
+})
+
+watch(() => [props.deployment.status, props.stats?.pending], () => {
+    syncPolling()
 })
 
 onUnmounted(() => {
     if (pollTimer) {
         clearInterval(pollTimer)
+        pollTimer = null
     }
 })
 
@@ -97,6 +134,16 @@ function triggerCancel() {
 function triggerRetry() {
     router.post('/deployments/' + props.deployment.id + '/retry')
 }
+
+function retrySingleItem(itemId) {
+    router.post(
+        '/deployments/' + props.deployment.id + '/items/' + itemId + '/retry',
+        {},
+        {
+            preserveScroll: true,
+        }
+    )
+}
 </script>
 
 <template>
@@ -123,15 +170,15 @@ function triggerRetry() {
                             <span
                                 :class="[
                                     'px-2.5 py-0.5 rounded-full text-xs font-bold uppercase',
-                                    deployment.status === 'succeeded' ? 'bg-emerald-100 text-emerald-800' :
-                                    deployment.status === 'failed' ? 'bg-rose-100 text-rose-800' :
-                                    deployment.status === 'partial' ? 'bg-amber-100 text-amber-800' :
-                                    deployment.status === 'cancelled' ? 'bg-slate-200 text-slate-700' :
-                                    deployment.status === 'running' ? 'bg-blue-100 text-blue-800 animate-pulse' :
+                                    effectiveStatus === 'succeeded' ? 'bg-emerald-100 text-emerald-800' :
+                                    effectiveStatus === 'failed' ? 'bg-rose-100 text-rose-800' :
+                                    effectiveStatus === 'partial' ? 'bg-amber-100 text-amber-800' :
+                                    effectiveStatus === 'cancelled' ? 'bg-slate-200 text-slate-700' :
+                                    effectiveStatus === 'running' ? 'bg-blue-100 text-blue-800 animate-pulse' :
                                     'bg-slate-100 text-slate-700'
                                 ]"
                             >
-                                {{ deployment.status }}
+                                {{ effectiveStatus }}
                             </span>
                         </div>
                         <p class="mt-0.5 text-xs text-slate-500">
@@ -162,28 +209,71 @@ function triggerRetry() {
                             <template v-else-if="deployment.type === 'screen_lock'">
                                 · Inactivity Limit: <strong>{{ deployment.payload?.inactivity_limit_minutes }} Menit</strong>
                             </template>
+                            <template v-else-if="deployment.type === 'usb_storage'">
+                                · Storage Port Policy: <strong>{{ deployment.payload?.policy === 'block' ? 'Blokir Penyimpanan Eksternal' : 'Normal (Buka Blokir)' }}</strong>
+                            </template>
+                            <template v-else-if="deployment.type === 'power_action'">
+                                · Aksi Daya: <strong>{{ deployment.payload?.action === 'restart' ? 'Restart' : (deployment.payload?.action === 'cancel_schedule' ? 'Batalkan Jadwal' : 'Shutdown') }}</strong>
+                                <span class="ml-1.5 inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-blue-100 text-blue-800">
+                                    {{ deployment.payload?.mode === 'schedule' ? ('Jadwal: ' + (deployment.payload?.scheduled_days === 'weekdays' ? 'Hari Kerja pk ' : 'Harian pk ') + deployment.payload?.scheduled_time) : ('Segera (Toleransi ' + (deployment.payload?.countdown_seconds || 60) + 's)') }}
+                                </span>
+                            </template>
+                            <template v-else-if="deployment.type === 'software'">
+                                · Aplikasi: <strong>{{ deployment.payload?.package_name || deployment.payload?.package_id || 'Software' }}</strong>
+                                <span
+                                    :class="[
+                                        'ml-1.5 inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold',
+                                        deployment.payload?.action === 'uninstall' ? 'bg-rose-100 text-rose-800' :
+                                        deployment.payload?.action === 'update' ? 'bg-amber-100 text-amber-800' :
+                                        'bg-emerald-100 text-emerald-800'
+                                    ]"
+                                >
+                                    {{
+                                        deployment.payload?.action === 'uninstall' ? 'Pencopotan (Uninstall)' :
+                                        deployment.payload?.action === 'update' ? 'Pembaruan (Update)' :
+                                        'Pemasangan (Install)'
+                                    }}
+                                </span>
+                                <span class="ml-1 text-slate-500 font-mono text-[10px]">
+                                    ({{ (deployment.payload?.source_type || 'winget').toUpperCase() }})
+                                </span>
+                            </template>
                         </p>
                     </div>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2.5">
-                    <!-- Export CSV Link -->
+                    <!-- Tarik Data Gagal & Offline CSV -->
+                    <a
+                        v-if="stats.failed > 0 || stats.offline > 0"
+                        :href="'/reports/export-deployment/' + deployment.id + '?status=problem'"
+                        class="inline-flex items-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800 shadow-xs transition hover:bg-rose-100"
+                        title="Tarik daftar laptop yang mengalami gagal eksekusi atau perangkat offline ke format CSV"
+                    >
+                        <svg class="h-4 w-4 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                        </svg>
+                        <span>Tarik Data Gagal & Offline ({{ stats.failed + stats.offline }})</span>
+                    </a>
+
+                    <!-- Export Semua CSV -->
                     <a
                         :href="'/reports/export-deployment/' + deployment.id"
                         class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50"
+                        title="Export seluruh perangkat target ke format CSV"
                     >
                         <svg class="h-4 w-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                         </svg>
-                        <span>Export CSV</span>
+                        <span>Export Semua (CSV)</span>
                     </a>
 
                     <!-- Queue / In-Progress Actions -->
-                    <template v-if="['queued', 'running'].includes(deployment.status) || stats.pending > 0">
+                    <template v-if="isProcessing">
                         <button
                             @click="triggerProcessNow"
                             type="button"
-                            class="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-500"
+                            class="cursor-pointer inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-500"
                         >
                             <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
@@ -195,7 +285,7 @@ function triggerRetry() {
                         <button
                             @click="triggerCancel"
                             type="button"
-                            class="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-rose-500"
+                            class="cursor-pointer inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-rose-500"
                         >
                             <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -209,7 +299,7 @@ function triggerRetry() {
                         v-if="stats.failed > 0 || stats.offline > 0"
                         @click="triggerRetry"
                         type="button"
-                        class="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-amber-500"
+                        class="cursor-pointer inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-amber-500"
                     >
                         <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -221,7 +311,7 @@ function triggerRetry() {
 
             <!-- Status Feedback Notifications Banner -->
             <div
-                v-if="deployment.status === 'succeeded'"
+                v-if="effectiveStatus === 'succeeded'"
                 class="flex items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-900 shadow-xs"
             >
                 <div class="flex items-center gap-3">
@@ -245,8 +335,8 @@ function triggerRetry() {
             </div>
 
             <div
-                v-else-if="deployment.status === 'failed'"
-                class="flex items-center justify-between rounded-2xl border border-rose-200 bg-rose-50 p-4 text-rose-900 shadow-xs"
+                v-else-if="effectiveStatus === 'failed'"
+                class="flex flex-col gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-rose-900 shadow-xs sm:flex-row sm:items-center sm:justify-between"
             >
                 <div class="flex items-center gap-3">
                     <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-500 text-white shadow-xs">
@@ -256,21 +346,42 @@ function triggerRetry() {
                     </div>
                     <div>
                         <h4 class="text-sm font-bold text-rose-950">
-                            Deployment Mengalami Kegagalan
+                            Deployment Selesai Dengan Kegagalan
                         </h4>
                         <p class="text-xs text-rose-700">
-                            Terdapat {{ stats.failed + stats.offline }} laptop yang tidak berhasil. Periksa rincian pesan error pada tabel atau gunakan tombol Coba Ulang di atas.
+                            Terdapat {{ stats.failed + stats.offline }} laptop yang terkendala ({{ stats.failed }} gagal eksekusi, {{ stats.offline }} perangkat offline). Anda dapat mengunduh daftar data masalah atau mengulangnya sekarang.
                         </p>
                     </div>
                 </div>
-                <span class="rounded-full bg-rose-200/80 px-3 py-1 text-xs font-extrabold uppercase text-rose-800">
-                    Gagal
-                </span>
+                <div class="flex flex-wrap items-center gap-2">
+                    <a
+                        :href="'/reports/export-deployment/' + deployment.id + '?status=problem'"
+                        class="inline-flex items-center gap-1.5 rounded-xl border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-rose-800 shadow-2xs hover:bg-rose-50"
+                    >
+                        <svg class="h-3.5 w-3.5 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                        </svg>
+                        <span>Tarik Data Masalah</span>
+                    </a>
+                    <button
+                        @click="triggerRetry"
+                        type="button"
+                        class="cursor-pointer inline-flex items-center gap-1.5 rounded-xl bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white shadow-2xs hover:bg-rose-800"
+                    >
+                        <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                        </svg>
+                        <span>Coba Ulang Target</span>
+                    </button>
+                    <span class="rounded-full bg-rose-200/80 px-3 py-1 text-xs font-extrabold uppercase text-rose-800">
+                        Gagal
+                    </span>
+                </div>
             </div>
 
             <div
-                v-else-if="deployment.status === 'partial'"
-                class="flex items-center justify-between rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900 shadow-xs"
+                v-else-if="effectiveStatus === 'partial'"
+                class="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900 shadow-xs sm:flex-row sm:items-center sm:justify-between"
             >
                 <div class="flex items-center gap-3">
                     <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white shadow-xs">
@@ -280,20 +391,41 @@ function triggerRetry() {
                     </div>
                     <div>
                         <h4 class="text-sm font-bold text-amber-950">
-                            Deployment Sebagian Selesai
+                            Deployment Selesai Sebagian
                         </h4>
                         <p class="text-xs text-amber-700">
-                            {{ stats.succeeded }} laptop berhasil, namun {{ stats.failed + stats.offline }} laptop gagal/offline. Anda dapat mencoba ulang kapan saja.
+                            {{ stats.succeeded }} laptop sukses, namun terdapat {{ stats.failed + stats.offline }} laptop terkendala ({{ stats.failed }} gagal, {{ stats.offline }} offline).
                         </p>
                     </div>
                 </div>
-                <span class="rounded-full bg-amber-200/80 px-3 py-1 text-xs font-extrabold uppercase text-amber-800">
-                    Sebagian
-                </span>
+                <div class="flex flex-wrap items-center gap-2">
+                    <a
+                        :href="'/reports/export-deployment/' + deployment.id + '?status=problem'"
+                        class="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-800 shadow-2xs hover:bg-amber-50"
+                    >
+                        <svg class="h-3.5 w-3.5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                        </svg>
+                        <span>Tarik Data Masalah</span>
+                    </a>
+                    <button
+                        @click="triggerRetry"
+                        type="button"
+                        class="cursor-pointer inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white shadow-2xs hover:bg-amber-700"
+                    >
+                        <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                        </svg>
+                        <span>Coba Ulang Target</span>
+                    </button>
+                    <span class="rounded-full bg-amber-200/80 px-3 py-1 text-xs font-extrabold uppercase text-amber-800">
+                        Sebagian
+                    </span>
+                </div>
             </div>
 
             <div
-                v-else-if="deployment.status === 'cancelled'"
+                v-else-if="effectiveStatus === 'cancelled'"
                 class="flex items-center justify-between rounded-2xl border border-slate-300 bg-slate-100 p-4 text-slate-800 shadow-xs"
             >
                 <div class="flex items-center gap-3">
@@ -317,7 +449,7 @@ function triggerRetry() {
             </div>
 
             <div
-                v-else-if="['queued', 'running'].includes(deployment.status)"
+                v-else-if="isProcessing"
                 class="flex items-center justify-between rounded-2xl border border-blue-200 bg-blue-50 p-4 text-blue-900 shadow-xs"
             >
                 <div class="flex items-center gap-3">
@@ -328,10 +460,10 @@ function triggerRetry() {
                     </div>
                     <div>
                         <h4 class="text-sm font-bold text-blue-950">
-                            Deployment Sedang Diproses ({{ stats.pending }} antrean aktif)...
+                            Deployment Sedang Diproses ({{ stats.running > 0 ? stats.running + ' laptop sedang dieksekusi, ' : '' }}{{ Math.max(0, stats.pending - (stats.running || 0)) }} antrean menunggu)...
                         </h4>
                         <p class="text-xs text-blue-700">
-                            Halaman ini otomatis diperbarui setiap 5 detik secara live hingga seluruh laptop selesai diproses.
+                            Halaman ini otomatis diperbarui setiap 2,5 detik secara live hingga seluruh laptop selesai diproses.
                         </p>
                     </div>
                 </div>
@@ -447,7 +579,7 @@ function triggerRetry() {
             <!-- Target Devices Table -->
             <div class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
                 <div class="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
                         <h3 class="text-sm font-bold text-slate-900">
                             Status Rinci Perangkat Target
                         </h3>
@@ -455,9 +587,20 @@ function triggerRetry() {
                             v-if="filters?.status"
                             class="inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700"
                         >
-                            Status: {{ filters.status }}
+                            Filter: {{ filters.status }}
                             <button @click="filterByStatus('')" class="cursor-pointer hover:text-blue-900">&times;</button>
                         </span>
+                        <a
+                            v-if="filters?.status"
+                            :href="'/reports/export-deployment/' + deployment.id + '?status=' + filters.status"
+                            class="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 transition hover:bg-slate-200"
+                            :title="'Tarik CSV khusus perangkat berstatus ' + filters.status"
+                        >
+                            <svg class="h-3 w-3 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                            </svg>
+                            <span>Tarik Data {{ filters.status }} (CSV)</span>
+                        </a>
                     </div>
 
                     <form @submit.prevent="handleSearch" class="flex items-center gap-2">
@@ -489,6 +632,7 @@ function triggerRetry() {
                                 <th class="py-3 px-6">Waktu Mulai</th>
                                 <th class="py-3 px-6">Waktu Selesai</th>
                                 <th class="py-3 px-6">Pesan / Hasil Error</th>
+                                <th class="py-3 px-6 text-right">Aksi</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
@@ -516,7 +660,7 @@ function triggerRetry() {
                                 <td class="py-3 px-6">
                                     <span
                                         :class="[
-                                            'px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase',
+                                            'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase',
                                             item.status === 'succeeded' ? 'bg-emerald-100 text-emerald-800' :
                                             item.status === 'failed' ? 'bg-rose-100 text-rose-800' :
                                             item.status === 'offline' ? 'bg-slate-100 text-slate-600' :
@@ -525,7 +669,11 @@ function triggerRetry() {
                                             'bg-blue-50 text-blue-700'
                                         ]"
                                     >
-                                        {{ item.status }}
+                                        <svg v-if="item.status === 'running'" class="h-3 w-3 animate-spin text-blue-600 shrink-0" fill="none" viewBox="0 0 24 24">
+                                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                        </svg>
+                                        {{ item.status === 'running' ? 'Diproses...' : item.status }}
                                     </span>
                                 </td>
 
@@ -551,9 +699,16 @@ function triggerRetry() {
                                     </span>
                                     <span
                                         v-else-if="item.status === 'succeeded'"
-                                        class="text-[11px] text-emerald-600"
+                                        class="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600"
                                     >
-                                        Sukses terverifikasi.
+                                        <span>✓</span> Sukses terverifikasi.
+                                    </span>
+                                    <span
+                                        v-else-if="item.status === 'running'"
+                                        class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-blue-600"
+                                    >
+                                        <span class="inline-block h-1.5 w-1.5 rounded-full bg-blue-600 animate-ping"></span>
+                                        Sedang mengeksekusi script via MeshCentral...
                                     </span>
                                     <span
                                         v-else
@@ -562,10 +717,26 @@ function triggerRetry() {
                                         Menunggu antrean worker...
                                     </span>
                                 </td>
+
+                                <td class="py-3 px-6 text-right whitespace-nowrap">
+                                    <button
+                                        v-if="['failed', 'offline', 'cancelled'].includes(item.status)"
+                                        @click="retrySingleItem(item.id)"
+                                        type="button"
+                                        class="cursor-pointer inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 shadow-2xs transition hover:bg-amber-100 hover:border-amber-400"
+                                        title="Coba ulang proses khusus untuk laptop ini"
+                                    >
+                                        <svg class="h-3.5 w-3.5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                                        </svg>
+                                        <span>Coba Ulang</span>
+                                    </button>
+                                    <span v-else class="text-[11px] text-slate-400">—</span>
+                                </td>
                             </tr>
 
                             <tr v-if="!items.data || items.data.length === 0">
-                                <td colspan="7" class="py-12 text-center text-slate-400">
+                                <td colspan="8" class="py-12 text-center text-slate-400">
                                     Tidak ada data perangkat pada kriteria pencarian / filter ini.
                                 </td>
                             </tr>

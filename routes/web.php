@@ -5,9 +5,11 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeploymentController;
 use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\PasswordManagementController;
+use App\Http\Controllers\PowerActionController;
 use App\Http\Controllers\PowerProfileController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ScreenLockController;
+use App\Http\Controllers\SoftwareController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\UsbStorageController;
 use App\Http\Controllers\WallpaperController;
@@ -30,6 +32,9 @@ Route::middleware('auth')->group(function () {
     // Dashboard
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::post('/dashboard/sync', [DashboardController::class, 'triggerSync'])->name('dashboard.sync');
+    Route::post('/dashboard/scan-all', [DashboardController::class, 'scanAllCompliance'])->name('dashboard.scan_all');
+    Route::post('/dashboard/scan-stop', [DashboardController::class, 'stopComplianceScan'])->name('dashboard.scan_stop');
+    Route::post('/dashboard/scan/{device}', [DashboardController::class, 'scanDeviceCompliance'])->name('dashboard.scan_device');
 
     // Devices Inventory
     Route::get('/devices', [DeviceController::class, 'index'])->name('devices.index');
@@ -64,10 +69,22 @@ Route::middleware('auth')->group(function () {
     Route::get('/usb-storage', [UsbStorageController::class, 'index'])->name('usb-storage.index');
     Route::post('/usb-storage/deploy', [UsbStorageController::class, 'deploy'])->name('usb-storage.deploy');
 
+    // Power Action & Scheduled Restart / Shutdown Center
+    Route::get('/power-actions', [PowerActionController::class, 'index'])->name('power-actions.index');
+    Route::post('/power-actions/deploy', [PowerActionController::class, 'deploy'])->name('power-actions.deploy');
+
+    // Software Deployment & Lifecycle Center
+    Route::get('/software', [SoftwareController::class, 'index'])->name('software.index');
+    Route::post('/software/packages', [SoftwareController::class, 'storePackage'])->name('software.packages.store');
+    Route::put('/software/packages/{package}', [SoftwareController::class, 'updatePackage'])->name('software.packages.update');
+    Route::delete('/software/packages/{package}', [SoftwareController::class, 'destroyPackage'])->name('software.packages.destroy');
+    Route::post('/software/deploy', [SoftwareController::class, 'deploy'])->name('software.deploy');
+
     // Deployment Center
     Route::get('/deployments', [DeploymentController::class, 'index'])->name('deployments.index');
     Route::get('/deployments/{id}', [DeploymentController::class, 'show'])->name('deployments.show');
     Route::post('/deployments/{id}/retry', [DeploymentController::class, 'retry'])->name('deployments.retry');
+    Route::post('/deployments/{id}/items/{itemId}/retry', [DeploymentController::class, 'retryItem'])->name('deployments.items.retry');
     Route::post('/deployments/{id}/cancel', [DeploymentController::class, 'cancel'])->name('deployments.cancel');
     Route::post('/deployments/{id}/process-now', [DeploymentController::class, 'processNow'])->name('deployments.process-now');
 

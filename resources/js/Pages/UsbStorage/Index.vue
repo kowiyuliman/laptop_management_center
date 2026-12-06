@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import Pagination from '@/Components/Pagination.vue';
@@ -57,18 +57,37 @@ const deployForm = useForm({
     action: 'block',
     target_type: props.rooms.length > 0 ? 'room' : 'all',
     target_room_number: props.rooms.length > 0 ? props.rooms[0].number : '',
-    target_group_ids: [],
+    target_group_ids: props.groups.length > 0 ? [props.groups[0].id] : [],
     target_device_ids: [],
 });
+
+const selectedGroupDevicesCount = computed(() => {
+    if (deployForm.target_type !== 'group' || !deployForm.target_group_ids?.length) return 0;
+    return props.groups
+        .filter((g) => deployForm.target_group_ids.includes(g.id))
+        .reduce((sum, g) => sum + (g.devices_count || 0), 0);
+});
+
+watch(
+    () => deployForm.target_type,
+    (newType) => {
+        if (newType === 'group' && (!deployForm.target_group_ids || deployForm.target_group_ids.length === 0) && props.groups.length > 0) {
+            deployForm.target_group_ids = [props.groups[0].id];
+        } else if (newType === 'room' && !deployForm.target_room_number && props.rooms.length > 0) {
+            deployForm.target_room_number = props.rooms[0].number;
+        }
+    }
+);
 
 const openModal = (act = 'block') => {
     action.value = act;
     deployForm.action = act;
     deployForm.target_type = props.rooms.length > 0 ? 'room' : 'all';
     deployForm.target_room_number = props.rooms.length > 0 ? props.rooms[0].number : '';
-    deployForm.target_group_ids = [];
+    deployForm.target_group_ids = props.groups.length > 0 ? [props.groups[0].id] : [];
     deployForm.target_device_ids = [];
     modalDeviceSearch.value = '';
+    deployForm.clearErrors();
     showDeployModal.value = true;
 };
 
@@ -77,12 +96,17 @@ const openSingleDeviceModal = (device, act) => {
     deployForm.action = act;
     deployForm.target_type = 'devices';
     deployForm.target_device_ids = [device.id];
+    deployForm.target_group_ids = [];
     modalDeviceSearch.value = '';
+    deployForm.clearErrors();
     showDeployModal.value = true;
 };
 
 const submitDeploy = () => {
     deployForm.action = action.value;
+    if (deployForm.target_type === 'group' && (!deployForm.target_group_ids || deployForm.target_group_ids.length === 0) && props.groups.length > 0) {
+        deployForm.target_group_ids = [props.groups[0].id];
+    }
     deployForm.post('/usb-storage/deploy', {
         onSuccess: () => {
             showDeployModal.value = false;
@@ -811,28 +835,43 @@ const formatTimeAgo = (dateStr) => {
 
                     <!-- Group Selector -->
                     <div v-if="deployForm.target_type === 'group'">
-                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Pilih Grup Perangkat</label>
-                        <div class="space-y-1.5 max-h-36 overflow-y-auto p-2 border border-slate-200 rounded-xl bg-slate-50/50">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label class="block text-xs font-semibold text-slate-700">Pilih Grup Perangkat Sasaran</label>
+                            <span class="text-[11px] text-blue-600 font-semibold" v-if="selectedGroupDevicesCount > 0">
+                                Total: {{ selectedGroupDevicesCount }} laptop terpilih
+                            </span>
+                        </div>
+                        <div class="space-y-1.5 max-h-40 overflow-y-auto p-2 border border-slate-200 rounded-xl bg-slate-50/50">
                             <label
                                 v-for="g in groups"
                                 :key="g.id"
-                                class="flex items-center gap-2 text-xs text-slate-700 hover:bg-white p-1.5 rounded-lg cursor-pointer transition"
+                                class="flex items-center justify-between text-xs text-slate-700 hover:bg-white p-2 rounded-lg cursor-pointer transition border border-transparent hover:border-slate-200"
                             >
-                                <input
-                                    type="checkbox"
-                                    :value="g.id"
-                                    v-model="deployForm.target_group_ids"
-                                    class="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                                />
-                                <span class="font-medium">{{ g.name }}</span>
-                                <span class="text-slate-400 text-[11px]">({{ g.devices_count }} perangkat)</span>
+                                <div class="flex items-center gap-2">
+                                    <input
+                                        type="checkbox"
+                                        :value="g.id"
+                                        v-model="deployForm.target_group_ids"
+                                        class="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                                    />
+                                    <span class="font-medium text-slate-800">{{ g.name }}</span>
+                                </div>
+                                <span class="text-slate-500 font-mono text-[11px] font-semibold">({{ g.devices_count }} perangkat)</span>
                             </label>
                         </div>
+                        <p v-if="deployForm.errors.target_group_ids" class="text-xs text-rose-600 font-medium mt-1">
+                            {{ deployForm.errors.target_group_ids }}
+                        </p>
                     </div>
 
                     <!-- Specific Devices Selector -->
                     <div v-if="deployForm.target_type === 'devices'">
-                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Pilih Laptop Sasaran</label>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label class="block text-xs font-semibold text-slate-700">Pilih Laptop Sasaran</label>
+                            <span class="text-[11px] text-blue-600 font-semibold" v-if="deployForm.target_device_ids.length > 0">
+                                {{ deployForm.target_device_ids.length }} laptop terpilih
+                            </span>
+                        </div>
                         <input
                             v-model="modalDeviceSearch"
                             type="text"
@@ -864,7 +903,9 @@ const formatTimeAgo = (dateStr) => {
                                 ></span>
                             </label>
                         </div>
-                        <p class="text-[11px] text-slate-400 mt-1">Terpilih: {{ deployForm.target_device_ids.length }} perangkat</p>
+                        <p v-if="deployForm.errors.target_device_ids" class="text-xs text-rose-600 font-medium mt-1">
+                            {{ deployForm.errors.target_device_ids }}
+                        </p>
                     </div>
 
                     <!-- Buttons -->

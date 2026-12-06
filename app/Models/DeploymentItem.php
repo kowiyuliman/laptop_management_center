@@ -38,7 +38,7 @@ class DeploymentItem extends Model
 
     public function device(): BelongsTo
     {
-        return $this->belongsTo(Device::class);
+        return $this->belongsTo(Device::class)->withTrashed();
     }
 
     public function attempts(): HasMany

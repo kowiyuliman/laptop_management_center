@@ -8,13 +8,16 @@ use Symfony\Component\Process\Process;
 
 class MeshCtrlAdapter implements MeshCentralClientInterface
 {
+    protected ?string $preferredWssUrl = null;
+
     public function __construct(
         protected string $url,
         protected string $user,
         protected string $password,
         protected string $meshCtrlPath = 'meshctrl',
         protected bool $ignoreTls = true,
-        protected int $timeout = 60
+        protected int $timeout = 60,
+        protected ?string $fallbackUrl = null
     ) {}
 
     public function testConnection(): bool
@@ -33,11 +36,15 @@ class MeshCtrlAdapter implements MeshCentralClientInterface
         $result = $this->executeMeshCtrl(['listdevicegroups', '--json']);
         if (!$result->success) {
             Log::error('Failed to list device groups from MeshCentral: ' . $result->errorMessage);
-            return [];
+            throw new \RuntimeException('Gagal mengambil daftar grup dari MeshCentral: ' . ($result->errorMessage ?: 'Koneksi gagal'));
         }
 
         $parsed = CommandResultParser::parseJsonOutput($result->stdout);
-        return is_array($parsed) ? $parsed : [];
+        if (!is_array($parsed)) {
+            throw new \RuntimeException('Respon grup dari MeshCentral tidak valid.');
+        }
+
+        return $parsed;
     }
 
     public function listDevices(): array
@@ -45,11 +52,15 @@ class MeshCtrlAdapter implements MeshCentralClientInterface
         $result = $this->executeMeshCtrl(['listdevices', '--json']);
         if (!$result->success) {
             Log::error('Failed to list devices from MeshCentral: ' . $result->errorMessage);
-            return [];
+            throw new \RuntimeException('Gagal mengambil daftar perangkat dari MeshCentral: ' . ($result->errorMessage ?: 'Koneksi gagal'));
         }
 
         $parsed = CommandResultParser::parseJsonOutput($result->stdout);
-        return is_array($parsed) ? $parsed : [];
+        if (!is_array($parsed)) {
+            throw new \RuntimeException('Respon daftar perangkat dari MeshCentral tidak valid.');
+        }
+
+        return $parsed;
     }
 
     public function uploadFile(string $meshDeviceId, string $localFilePath, string $remoteDestinationPath): bool
@@ -101,19 +112,20 @@ class MeshCtrlAdapter implements MeshCentralClientInterface
         if (strlen($scriptContent) > 2000) {
             $scriptHash = substr(md5($scriptContent), 0, 8);
             $tempFileName = "lmc_script_{$scriptHash}.ps1";
-            $tempLocalDir = storage_path('app/private/scripts');
-            if (!is_dir($tempLocalDir)) {
-                @mkdir($tempLocalDir, 0755, true);
+            $isolatedDir = storage_path('app/private/scripts/' . getmypid() . '_' . str_replace('.', '', uniqid('', true)));
+            if (!is_dir($isolatedDir)) {
+                @mkdir($isolatedDir, 0755, true);
             }
-            $tempLocalPath = "{$tempLocalDir}/{$tempFileName}";
+            $tempLocalPath = "{$isolatedDir}/{$tempFileName}";
             file_put_contents($tempLocalPath, $scriptContent);
 
             $uploaded = $this->uploadFile($meshDeviceId, $tempLocalPath, 'C:\\Windows\\Temp');
             @unlink($tempLocalPath);
+            @rmdir($isolatedDir);
 
             if ($uploaded) {
                 $remoteScriptPath = "C:\\Windows\\Temp\\{$tempFileName}";
-                $runCmd = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"{$remoteScriptPath}\"{$paramStr}";
+                $runCmd = "powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File \"{$remoteScriptPath}\"{$paramStr}";
                 $args = [
                     'runcommand',
                     "--id={$meshDeviceId}",
@@ -133,7 +145,7 @@ class MeshCtrlAdapter implements MeshCentralClientInterface
         // For shorter scripts or fallback
         $wrappedScript = "& { {$scriptContent} }{$paramStr}";
         $psEncoded = base64_encode(mb_convert_encoding($wrappedScript, 'UTF-16LE', 'UTF-8'));
-        $command = "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand {$psEncoded}";
+        $command = "powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -EncodedCommand {$psEncoded}";
 
         $args = [
             'runcommand',
@@ -145,8 +157,56 @@ class MeshCtrlAdapter implements MeshCentralClientInterface
         return $this->executeMeshCtrl($args, timeout: $timeoutSeconds);
     }
 
+    protected function buildProcessEnv(): array
+    {
+        $env = [];
+        $seenLower = [];
+
+        foreach ((array)getenv() as $k => $v) {
+            if (!is_string($k) || (!is_string($v) && !is_numeric($v))) {
+                continue;
+            }
+            $lk = strtolower($k);
+            if (!isset($seenLower[$lk])) {
+                $seenLower[$lk] = $k;
+                $env[$k] = (string)$v;
+            }
+        }
+
+        if (PHP_OS_FAMILY === 'Windows') {
+            $defaults = [
+                'SystemRoot' => $_SERVER['SystemRoot'] ?? 'C:\\Windows',
+                'SystemDrive' => $_SERVER['SystemDrive'] ?? 'C:',
+                'windir' => $_SERVER['windir'] ?? ($_SERVER['SystemRoot'] ?? 'C:\\Windows'),
+                'COMSPEC' => $_SERVER['COMSPEC'] ?? 'C:\\Windows\\System32\\cmd.exe',
+                'TEMP' => sys_get_temp_dir(),
+                'TMP' => sys_get_temp_dir(),
+            ];
+            foreach ($defaults as $key => $val) {
+                $lk = strtolower($key);
+                if (!isset($seenLower[$lk]) || $env[$seenLower[$lk]] === '') {
+                    $targetKey = $seenLower[$lk] ?? $key;
+                    $seenLower[$lk] = $targetKey;
+                    $env[$targetKey] = (string)$val;
+                }
+            }
+        }
+
+        return $env;
+    }
+
+    protected function toWssUrl(string $rawUrl): string
+    {
+        $wss = preg_replace('/^http:\/\//i', 'ws://', trim($rawUrl));
+        $wss = preg_replace('/^https:\/\//i', 'wss://', $wss);
+        if (!str_starts_with($wss, 'ws://') && !str_starts_with($wss, 'wss://')) {
+            $wss = 'wss://' . ltrim($wss, '/');
+        }
+        return $wss;
+    }
+
     /**
-     * Executes the meshctrl CLI tool via Symfony Process.
+     * Executes the meshctrl CLI tool via Symfony Process, with automatic LAN/WAN failover.
      *
      * @param array<int, string> $args
      */
@@ -154,90 +214,124 @@ class MeshCtrlAdapter implements MeshCentralClientInterface
     {
         $start = microtime(true);
 
-        // Normalize URL to wss:// for MeshCtrl
-        $wssUrl = preg_replace('/^http:\/\//i', 'ws://', $this->url);
-        $wssUrl = preg_replace('/^https:\/\//i', 'wss://', $wssUrl);
-        if (!str_starts_with($wssUrl, 'ws://') && !str_starts_with($wssUrl, 'wss://')) {
-            $wssUrl = 'wss://' . ltrim($wssUrl, '/');
+        $candidateUrls = [];
+        if ($this->preferredWssUrl) {
+            $candidateUrls[] = $this->preferredWssUrl;
+        }
+        $primaryWss = $this->toWssUrl($this->url);
+        if (!in_array($primaryWss, $candidateUrls, true)) {
+            $candidateUrls[] = $primaryWss;
+        }
+        if (!empty($this->fallbackUrl)) {
+            $fallbackWss = $this->toWssUrl($this->fallbackUrl);
+            if (!in_array($fallbackWss, $candidateUrls, true)) {
+                $candidateUrls[] = $fallbackWss;
+            }
         }
 
         // Extract action (first argument) as meshctrl expects [action] immediately following script
         $action = array_shift($args);
-        $fullCommand = [];
-
-        // Determine executable: prefer bundled meshctrl.cjs with node if meshctrl command not available
         $bundledScript = base_path('app/Integrations/MeshCentral/bin/meshctrl.cjs');
-        if (file_exists($bundledScript)) {
-            $nodeBinary = $this->resolveNodeBinary();
-            $fullCommand[] = $nodeBinary;
-            $fullCommand[] = $bundledScript;
-        } else {
-            $fullCommand[] = $this->meshCtrlPath;
-        }
+        $nodeBinary = file_exists($bundledScript) ? $this->resolveNodeBinary() : null;
 
-        if ($action !== null) {
-            $fullCommand[] = $action;
-        }
+        $env = $this->buildProcessEnv();
+        $lastResult = null;
 
-        $fullCommand[] = "--url={$wssUrl}";
-        $fullCommand[] = "--loginuser={$this->user}";
-        $fullCommand[] = "--loginpass={$this->password}";
-
-        if ($this->ignoreTls) {
-            $fullCommand[] = '--ignore-cert';
-        }
-
-        foreach ($args as $arg) {
-            $fullCommand[] = $arg;
-        }
-
-        // Pass inherited environment variables to avoid ncrypto assertion failures on Windows
-        $env = !empty($_SERVER) ? array_merge(getenv(), $_SERVER) : getenv();
-        if (PHP_OS_FAMILY === 'Windows') {
-            if (empty($env['SystemRoot'])) {
-                $env['SystemRoot'] = $_SERVER['SystemRoot'] ?? 'C:\\Windows';
+        foreach ($candidateUrls as $wssUrl) {
+            $fullCommand = [];
+            if ($nodeBinary !== null) {
+                $fullCommand[] = $nodeBinary;
+                $fullCommand[] = $bundledScript;
+            } else {
+                $fullCommand[] = $this->meshCtrlPath;
             }
-            if (empty($env['WINDIR'])) {
-                $env['WINDIR'] = $env['SystemRoot'];
+
+            if ($action !== null) {
+                $fullCommand[] = $action;
             }
-        }
-        $process = new Process($fullCommand, base_path(), $env);
-        $process->setTimeout($timeout);
 
-        try {
-            $process->run();
-            $elapsedMs = (int)round((microtime(true) - $start) * 1000);
+            $fullCommand[] = "--url={$wssUrl}";
+            $fullCommand[] = "--loginuser={$this->user}";
+            $fullCommand[] = "--loginpass={$this->password}";
 
-            $stdout = $process->getOutput();
-            $stderr = $process->getErrorOutput();
-            $exitCode = $process->getExitCode() ?? 0;
+            if ($this->ignoreTls) {
+                $fullCommand[] = '--ignore-cert';
+            }
 
-            if ($exitCode === 0) {
-                $parsed = CommandResultParser::parseJsonOutput($stdout);
-                return new CommandExecutionResult(
-                    success: true,
-                    exitCode: 0,
-                    stdout: $stdout,
+            foreach ($args as $arg) {
+                $fullCommand[] = $arg;
+            }
+
+            // Pass deduplicated Windows environment (including SystemRoot for Node OpenSSL CSPRNG)
+            $process = new Process($fullCommand, base_path(), $env);
+            $process->setTimeout($timeout);
+
+            try {
+                $process->run();
+                $elapsedMs = (int)round((microtime(true) - $start) * 1000);
+
+                $stdout = $process->getOutput();
+                $stderr = $process->getErrorOutput();
+                $exitCode = $process->getExitCode() ?? 0;
+                $trimmedOut = trim($stdout);
+
+                // meshctrl.cjs exits with code 0 even when WebSocket connection or DNS fails
+                $isConnectionDrop = str_starts_with($trimmedOut, 'Unable to connect to ')
+                    || str_starts_with($trimmedOut, 'Unable to resolve ')
+                    || str_contains($trimmedOut, 'ECONNREFUSED')
+                    || str_contains($trimmedOut, 'ETIMEDOUT')
+                    || str_contains($trimmedOut, 'ENOTFOUND');
+
+                if ($isConnectionDrop) {
+                    $lastResult = CommandExecutionResult::failed(
+                        error: "Tidak dapat terhubung ke server MeshCentral ({$this->url}). Pastikan jaringan stabil lalu coba lagi.",
+                        exitCode: 1003,
+                        stderr: $stderr ?: $trimmedOut,
+                        timeMs: $elapsedMs
+                    );
+                    // Immediately failover to next candidate URL (e.g. LAN IP 192.168.200.3)
+                    continue;
+                }
+
+                if (str_contains($trimmedOut, 'Invalid login credentials') || str_contains($trimmedOut, 'Access denied')) {
+                    return CommandExecutionResult::failed(
+                        error: 'Kredensial login MeshCentral ditolak (Invalid login credentials).',
+                        exitCode: 1004,
+                        stderr: $stderr ?: $trimmedOut,
+                        timeMs: $elapsedMs
+                    );
+                }
+
+                if ($exitCode === 0) {
+                    $this->preferredWssUrl = $wssUrl;
+                    $parsed = CommandResultParser::parseJsonOutput($stdout);
+                    return new CommandExecutionResult(
+                        success: true,
+                        exitCode: 0,
+                        stdout: $stdout,
+                        stderr: $stderr,
+                        parsedJson: $parsed,
+                        executionTimeMs: $elapsedMs
+                    );
+                }
+
+                $lastResult = CommandExecutionResult::failed(
+                    error: CommandResultParser::sanitizeErrorMessage($stderr ?: $stdout, $exitCode),
+                    exitCode: $exitCode,
                     stderr: $stderr,
-                    parsedJson: $parsed,
-                    executionTimeMs: $elapsedMs
+                    timeMs: $elapsedMs
+                );
+            } catch (\Throwable $e) {
+                $elapsedMs = (int)round((microtime(true) - $start) * 1000);
+                $lastResult = CommandExecutionResult::failed(
+                    error: CommandResultParser::sanitizeErrorMessage($e->getMessage()),
+                    exitCode: 500,
+                    timeMs: $elapsedMs
                 );
             }
-
-            return CommandExecutionResult::failed(
-                error: CommandResultParser::sanitizeErrorMessage($stderr ?: $stdout, $exitCode),
-                exitCode: $exitCode,
-                stderr: $stderr,
-                timeMs: $elapsedMs
-            );
-        } catch (\Throwable $e) {
-            $elapsedMs = (int)round((microtime(true) - $start) * 1000);
-            return CommandExecutionResult::failed(
-                error: CommandResultParser::sanitizeErrorMessage($e->getMessage()),
-                exitCode: 500,
-                timeMs: $elapsedMs
-            );
         }
+
+        return $lastResult ?? CommandExecutionResult::failed(error: 'Eksekusi MeshCtrl gagal.');
     }
 
     protected function resolveNodeBinary(): string

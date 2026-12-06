@@ -43,11 +43,24 @@ class DeploymentService
         }
 
         if ($request->targetType === 'group' && !empty($request->targetGroupIds)) {
-            return DB::table('device_group_members')
+            $fromPivot = DB::table('device_group_members')
                 ->whereIn('device_group_id', $request->targetGroupIds)
                 ->pluck('device_id')
-                ->unique()
                 ->toArray();
+
+            $meshGroupIds = DeviceGroup::whereIn('id', $request->targetGroupIds)
+                ->whereNotNull('mesh_group_id')
+                ->pluck('mesh_group_id')
+                ->toArray();
+
+            $fromColumn = !empty($meshGroupIds)
+                ? Device::whereIn('mesh_group_id', $meshGroupIds)->pluck('id')->toArray()
+                : [];
+
+            $candidateIds = array_values(array_unique(array_merge($fromPivot, $fromColumn)));
+            return empty($candidateIds)
+                ? []
+                : Device::whereIn('id', $candidateIds)->pluck('id')->toArray();
         }
 
         if ($request->targetType === 'devices' && !empty($request->targetDeviceIds)) {
@@ -118,7 +131,7 @@ class DeploymentService
         );
 
         if ($request->autoApprove) {
-            ProcessDeploymentJob::dispatch($deployment->id);
+            ProcessDeploymentJob::dispatchSync($deployment->id);
             $this->triggerWorkerBackground();
         }
 
@@ -172,9 +185,18 @@ class DeploymentService
 
         try {
             $artisan = base_path('artisan');
-            $phpBinary = defined('PHP_BINARY') && file_exists(PHP_BINARY) ? PHP_BINARY : 'C:\\laragon\\bin\\php\\php-8.3.33-Win32-vs16-x64\\php.exe';
+            $phpBinary = 'C:\\laragon\\bin\\php\\php-8.3.33-Win32-vs16-x64\\php.exe';
+            if (!file_exists($phpBinary)) {
+                if (defined('PHP_BINARY') && str_ends_with(strtolower(PHP_BINARY), 'php.exe') && file_exists(PHP_BINARY)) {
+                    $phpBinary = PHP_BINARY;
+                } else {
+                    $phpBinary = 'php';
+                }
+            }
+
             if (PHP_OS_FAMILY === 'Windows') {
-                pclose(popen("start /B \"\" \"{$phpBinary}\" \"{$artisan}\" queue:work --stop-when-empty", "r"));
+                $cmd = "cmd /c start \"\" /B \"{$phpBinary}\" \"{$artisan}\" queue:work --stop-when-empty";
+                pclose(popen($cmd, "r"));
             } else {
                 exec("\"{$phpBinary}\" \"{$artisan}\" queue:work --stop-when-empty > /dev/null 2>&1 &");
             }
@@ -214,7 +236,10 @@ class DeploymentService
             return 0;
         }
 
-        $deployment->update(['status' => 'running']);
+        $deployment->update([
+            'status' => 'running',
+            'finished_at' => null,
+        ]);
 
         foreach ($failedItems as $item) {
             RetryDeploymentItemJob::dispatch($item->id);
@@ -231,6 +256,43 @@ class DeploymentService
         );
 
         return $failedItems->count();
+    }
+
+    /**
+     * Retries a single failed, offline, or cancelled deployment item.
+     */
+    public function retrySingleItem(int $deploymentId, int $itemId, ?int $userId = null): bool
+    {
+        $deployment = Deployment::findOrFail($deploymentId);
+        $item = $deployment->items()
+            ->where('id', $itemId)
+            ->whereIn('status', ['failed', 'offline', 'cancelled'])
+            ->first();
+
+        if (!$item) {
+            return false;
+        }
+
+        $deployment->update([
+            'status' => 'running',
+            'finished_at' => null,
+        ]);
+
+        RetryDeploymentItemJob::dispatch($item->id);
+        $this->triggerWorkerBackground();
+
+        $this->auditService->log(
+            action: 'deployment.item_retried',
+            entityType: 'DeploymentItem',
+            entityId: $item->id,
+            metadata: [
+                'deployment_id' => $deployment->id,
+                'device_id' => $item->device_id,
+            ],
+            userId: $userId
+        );
+
+        return true;
     }
 }
 

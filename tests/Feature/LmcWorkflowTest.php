@@ -40,6 +40,212 @@ class LmcWorkflowTest extends TestCase
         $invResponse->assertSee('Device Inventory');
     }
 
+    public function test_dashboard_overview_displays_device_compliance_matrix(): void
+    {
+        $admin = User::where('role', 'super_admin')->first()
+            ?: User::factory()->create(['role' => 'super_admin']);
+
+        $device = Device::create([
+            'mesh_device_id' => 'node//matrix_dev_1',
+            'hostname' => 'LAP-MATRIX-01',
+            'ip_address' => '192.168.5.11',
+            'connection_status' => 'online',
+        ]);
+
+        \App\Models\DeviceConfigState::create([
+            'device_id' => $device->id,
+            'config_type' => 'password_User',
+            'desired_config' => ['username' => 'User'],
+            'reported_config' => ['action' => 'set', 'max_password_age_days' => 30],
+            'sync_status' => 'in_sync',
+            'last_verified_at' => now(),
+        ]);
+
+        \App\Models\DeviceConfigState::create([
+            'device_id' => $device->id,
+            'config_type' => 'wallpaper',
+            'desired_config' => ['name' => 'Corporate Blue'],
+            'reported_config' => ['current_wallpaper' => 'Corporate Blue'],
+            'sync_status' => 'in_sync',
+            'last_verified_at' => now(),
+        ]);
+
+        \App\Models\DeviceConfigState::create([
+            'device_id' => $device->id,
+            'config_type' => 'power_schedule_restart',
+            'desired_config' => ['action' => 'restart', 'mode' => 'schedule', 'scheduled_time' => '20:00', 'scheduled_days' => 'daily'],
+            'reported_config' => ['task_active' => true],
+            'sync_status' => 'in_sync',
+            'last_verified_at' => now(),
+        ]);
+
+        \App\Models\DeviceConfigState::create([
+            'device_id' => $device->id,
+            'config_type' => 'power_schedule_shutdown',
+            'desired_config' => ['action' => 'shutdown', 'mode' => 'schedule', 'scheduled_time' => '22:00', 'scheduled_days' => 'weekdays'],
+            'reported_config' => ['task_active' => true],
+            'sync_status' => 'in_sync',
+            'last_verified_at' => now(),
+        ]);
+
+        \App\Models\DeviceConfigState::create([
+            'device_id' => $device->id,
+            'config_type' => 'screen_lock',
+            'desired_config' => ['action' => 'set', 'timeout_minutes' => 10],
+            'reported_config' => [],
+            'sync_status' => 'in_sync',
+            'last_verified_at' => now(),
+        ]);
+
+        \App\Models\DeviceConfigState::create([
+            'device_id' => $device->id,
+            'config_type' => 'usb_storage',
+            'desired_config' => ['action' => 'block'],
+            'reported_config' => [],
+            'sync_status' => 'in_sync',
+            'last_verified_at' => now(),
+        ]);
+
+        $response = $this->actingAs($admin)->get('/dashboard');
+        $response->assertOk();
+        $response->assertInertia(fn ($page) => $page
+            ->component('Dashboard/Index')
+            ->has('complianceSummary')
+            ->has('complianceTrend.labels', 7)
+            ->has('complianceTrend.series', 6)
+            ->has('deviceComplianceMatrix')
+            ->where('deviceComplianceMatrix', function ($rows) {
+                $row = collect($rows)->firstWhere('hostname', 'LAP-MATRIX-01');
+                return $row !== null
+                    && $row['password']['status'] === 'configured'
+                    && $row['wallpaper']['status'] === 'configured'
+                    && $row['restart_schedule']['status'] === 'active'
+                    && $row['restart_schedule']['label'] === 'pk 20:00'
+                    && $row['shutdown_schedule']['status'] === 'active'
+                    && $row['shutdown_schedule']['label'] === 'pk 22:00'
+                    && $row['screen_lock']['status'] === 'active'
+                    && $row['screen_lock']['label'] === 'Aktif (10m)'
+                    && $row['usb_storage']['status'] === 'blocked';
+            })
+        );
+    }
+
+    public function test_admin_can_scan_device_compliance_live_and_queue_scan_all(): void
+    {
+        $admin = User::where('role', 'super_admin')->first()
+            ?: User::factory()->create(['role' => 'super_admin']);
+
+        $device = Device::create([
+            'mesh_device_id' => 'node//live_scan_dev_1',
+            'hostname' => 'LAP-SCAN-01',
+            'ip_address' => '192.168.5.25',
+            'connection_status' => 'online',
+        ]);
+
+        // Mock MeshCentralClientInterface to return live Windows compliance audit payload
+        $mockResult = \App\Integrations\MeshCentral\DTOs\CommandExecutionResult::successful(
+            stdout: '{}',
+            parsedJson: [
+                'success' => true,
+                'message' => 'Audit kepatuhan perangkat selesai.',
+                'data' => [
+                    'password' => ['configured' => true, 'cleared' => false, 'username' => 'User', 'never_expires' => false],
+                    'wallpaper' => ['configured' => true, 'wallpaper_path' => 'C:\\ProgramData\\LMC\\Wallpapers\\lmc_wp_abc123.jpg'],
+                    'restart_schedule' => ['active' => true, 'scheduled_time' => '20:00', 'scheduled_days' => 'daily'],
+                    'shutdown_schedule' => ['active' => true, 'scheduled_time' => '22:00', 'scheduled_days' => 'weekdays'],
+                    'screen_lock' => ['active' => true, 'timeout_minutes' => 5],
+                    'usb_storage' => ['blocked' => true, 'usbstor_start' => 4],
+                ],
+            ]
+        );
+
+        $mockClient = \Mockery::mock(\App\Integrations\MeshCentral\MeshCentralClientInterface::class);
+        $mockClient->shouldReceive('runPowerShell')->once()->andReturn($mockResult);
+        $this->app->instance(\App\Integrations\MeshCentral\MeshCentralClientInterface::class, $mockClient);
+
+        $response = $this->actingAs($admin)->post("/dashboard/scan/{$device->id}");
+        $response->assertRedirect();
+        $response->assertSessionHas('success');
+
+        $device->refresh()->load('configStates');
+        $states = $device->configStates->keyBy('config_type');
+
+        $this->assertNotNull($states->get('password_User'));
+        $this->assertNotNull($states->get('wallpaper'));
+        $this->assertEquals('20:00', $states->get('power_schedule_restart')->desired_config['scheduled_time']);
+        $this->assertEquals('22:00', $states->get('power_schedule_shutdown')->desired_config['scheduled_time']);
+        $this->assertEquals(5, $states->get('screen_lock')->desired_config['timeout_minutes']);
+        $this->assertEquals('block', $states->get('usb_storage')->desired_config['action']);
+
+        \Illuminate\Support\Facades\Queue::fake();
+        $scanAllRes = $this->actingAs($admin)->post('/dashboard/scan-all');
+        $scanAllRes->assertRedirect();
+        $scanAllRes->assertSessionHas('success');
+        \Illuminate\Support\Facades\Queue::assertPushedOn('compliance', \App\Jobs\ScanDeviceComplianceJob::class);
+
+        $stopRes = $this->actingAs($admin)->post('/dashboard/scan-stop');
+        $stopRes->assertRedirect();
+        $stopRes->assertSessionHas('success');
+    }
+
+    public function test_inventory_mapper_uses_meshagent_bitmask_for_online_status(): void
+    {
+        $agentOnline = \App\Integrations\MeshCentral\InventoryMapper::mapDevice(['_id' => 'node//1', 'name' => 'PC1', 'conn' => 1]);
+        $agentAndAmt = \App\Integrations\MeshCentral\InventoryMapper::mapDevice(['_id' => 'node//2', 'name' => 'PC2', 'conn' => 5]);
+        $amtOnlyOffline = \App\Integrations\MeshCentral\InventoryMapper::mapDevice(['_id' => 'node//3', 'name' => 'PC3', 'conn' => 4]);
+        $allOffline = \App\Integrations\MeshCentral\InventoryMapper::mapDevice(['_id' => 'node//4', 'name' => 'PC4', 'conn' => 0]);
+
+        $this->assertEquals('online', $agentOnline['connection_status']);
+        $this->assertEquals('online', $agentAndAmt['connection_status']);
+        $this->assertEquals('offline', $amtOnlyOffline['connection_status']);
+        $this->assertEquals('offline', $allOffline['connection_status']);
+    }
+
+    public function test_inventory_sync_hard_deletes_devices_removed_from_meshcentral(): void
+    {
+        $group = \App\Models\DeviceGroup::create([
+            'name' => 'Agent',
+            'mesh_group_id' => 'mesh//grp_agent',
+            'source' => 'meshcentral',
+        ]);
+
+        $oldDevice = Device::create([
+            'mesh_device_id' => 'node//old_lap_0001',
+            'mesh_group_id' => 'mesh//grp_agent',
+            'hostname' => 'LAP-0001 - Ediana Gradia',
+            'ip_address' => '192.168.2.18',
+            'connection_status' => 'offline',
+        ]);
+        $oldDevice->groups()->attach($group->id);
+
+        $mockClient = \Mockery::mock(\App\Integrations\MeshCentral\MeshCentralClientInterface::class);
+        $mockClient->shouldReceive('listDeviceGroups')->once()->andReturn([
+            ['_id' => 'mesh//grp_agent', 'name' => 'Agent'],
+        ]);
+        $mockClient->shouldReceive('listDevices')->once()->andReturn([
+            [
+                '_id' => 'node//new_lap_0001',
+                'meshid' => 'mesh//grp_agent',
+                'name' => 'LAP-0001 - Gayuh Rahmatdani',
+                'ip' => '192.168.2.30',
+                'conn' => 1,
+            ],
+        ]);
+        $this->app->instance(\App\Integrations\MeshCentral\MeshCentralClientInterface::class, $mockClient);
+
+        $run = app(\App\Services\InventoryService::class)->syncInventory();
+        $this->assertEquals('succeeded', $run->status);
+
+        // Old device is completely gone (hard-deleted), including trashed & pivot
+        $this->assertNull(Device::withTrashed()->find($oldDevice->id));
+        $this->assertEquals(0, \Illuminate\Support\Facades\DB::table('device_group_members')->where('device_id', $oldDevice->id)->count());
+
+        // Only the active MeshCentral device exists for LAP-0001
+        $lap0001 = Device::withTrashed()->where('hostname', 'like', '%LAP-0001%')->get();
+        $this->assertCount(1, $lap0001);
+        $this->assertEquals('LAP-0001 - Gayuh Rahmatdani', $lap0001->first()->hostname);
+    }
+
     public function test_power_profile_deployment_workflow(): void
     {
         $admin = User::where('role', 'super_admin')->first();

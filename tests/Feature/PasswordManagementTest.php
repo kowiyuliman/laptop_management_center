@@ -271,7 +271,7 @@ class PasswordManagementTest extends TestCase
         $this->assertNotNull($adminDeployment);
         $this->assertEquals('Administrator', $adminDeployment->payload['username']);
         $this->assertTrue($adminDeployment->payload['password_never_expires']);
-        $this->assertEquals(30, $adminDeployment->payload['max_password_age_days']);
+        $this->assertEquals(0, $adminDeployment->payload['max_password_age_days']);
 
         // Verify UpdatePasswordJob runs successfully with these parameters
         $item = $adminDeployment->items()->first();
@@ -310,6 +310,122 @@ class PasswordManagementTest extends TestCase
         $this->assertEquals('', $deployment->payload['password_encrypted']);
 
         // Test job execution with mock client
+        $item = $deployment->items()->first();
+        $this->assertNotNull($item);
+
+        $job = new UpdatePasswordJob($item->id);
+        $job->handle(app(\App\Integrations\MeshCentral\MeshCentralClientInterface::class));
+
+        $item->refresh();
+        $this->assertEquals('succeeded', $item->status, (string)$item->last_error_message);
+    }
+
+    public function test_admin_can_deploy_password_with_optional_old_password_for_dpapi_preservation(): void
+    {
+        $admin = User::where('role', 'super_admin')->first();
+
+        $device = Device::create([
+            'mesh_device_id' => 'node//test_pwd_oldpass_dev',
+            'hostname' => 'LAP-PWD-DPAPI',
+            'ip_address' => '192.168.2.92',
+            'connection_status' => 'online',
+        ]);
+
+        $response = $this->actingAs($admin)->post('/passwords/deploy', [
+            'action_type' => 'set',
+            'account_type' => 'user',
+            'password' => 'NewP@ssw0rd2026',
+            'old_password' => 'OldP@ssw0rd2025',
+            'target_type' => 'devices',
+            'target_device_ids' => [$device->id],
+        ]);
+
+        $deployment = Deployment::where('type', 'password')->latest()->first();
+        $this->assertNotNull($deployment);
+        $response->assertRedirect(route('deployments.show', $deployment->id));
+        $response->assertSessionHas('success');
+
+        $this->assertNotNull($deployment->payload['old_password_encrypted']);
+        $decryptedOld = Crypt::decryptString($deployment->payload['old_password_encrypted']);
+        $this->assertEquals('OldP@ssw0rd2025', $decryptedOld);
+
+        $item = $deployment->items()->first();
+        $this->assertNotNull($item);
+
+        $job = new UpdatePasswordJob($item->id);
+        $job->handle(app(\App\Integrations\MeshCentral\MeshCentralClientInterface::class));
+
+        $item->refresh();
+        $this->assertEquals('succeeded', $item->status, (string)$item->last_error_message);
+    }
+
+    public function test_admin_can_deploy_update_policy_without_changing_password(): void
+    {
+        $admin = User::where('role', 'super_admin')->first();
+
+        $device = Device::create([
+            'mesh_device_id' => 'node//test_pwd_update_pol_dev',
+            'hostname' => 'LAP-PWD-POLICY',
+            'ip_address' => '192.168.2.93',
+            'connection_status' => 'online',
+        ]);
+
+        $response = $this->actingAs($admin)->post('/passwords/deploy', [
+            'action_type' => 'update_policy',
+            'account_type' => 'user',
+            'max_password_age_days' => 60,
+            'target_type' => 'devices',
+            'target_device_ids' => [$device->id],
+        ]);
+
+        $deployment = Deployment::where('type', 'password')->latest()->first();
+        $this->assertNotNull($deployment);
+        $response->assertRedirect(route('deployments.show', $deployment->id));
+        $response->assertSessionHas('success');
+
+        $this->assertEquals('update_policy', $deployment->payload['action_type']);
+        $this->assertEquals('User', $deployment->payload['username']);
+        $this->assertNull($deployment->payload['password_encrypted']);
+        $this->assertEquals(60, $deployment->payload['max_password_age_days']);
+        $this->assertFalse($deployment->payload['password_never_expires']);
+
+        $item = $deployment->items()->first();
+        $this->assertNotNull($item);
+
+        $job = new UpdatePasswordJob($item->id);
+        $job->handle(app(\App\Integrations\MeshCentral\MeshCentralClientInterface::class));
+
+        $item->refresh();
+        $this->assertEquals('succeeded', $item->status, (string)$item->last_error_message);
+    }
+
+    public function test_admin_can_deploy_unlock_account(): void
+    {
+        $admin = User::where('role', 'super_admin')->first();
+
+        $device = Device::create([
+            'mesh_device_id' => 'node//test_pwd_unlock_dev',
+            'hostname' => 'LAP-PWD-UNLOCK',
+            'ip_address' => '192.168.2.98',
+            'connection_status' => 'online',
+        ]);
+
+        $response = $this->actingAs($admin)->post('/passwords/deploy', [
+            'action_type' => 'unlock',
+            'account_type' => 'user',
+            'target_type' => 'devices',
+            'target_device_ids' => [$device->id],
+        ]);
+
+        $deployment = Deployment::where('type', 'password')->latest()->first();
+        $this->assertNotNull($deployment);
+        $response->assertRedirect(route('deployments.show', $deployment->id));
+        $response->assertSessionHas('success');
+
+        $this->assertEquals('unlock', $deployment->payload['action_type']);
+        $this->assertEquals('User', $deployment->payload['username']);
+        $this->assertNull($deployment->payload['password_encrypted']);
+
         $item = $deployment->items()->first();
         $this->assertNotNull($item);
 
