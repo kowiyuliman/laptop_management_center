@@ -45,12 +45,20 @@ class LmcWorkflowTest extends TestCase
         $admin = User::where('role', 'super_admin')->first()
             ?: User::factory()->create(['role' => 'super_admin']);
 
+        $group = \App\Models\DeviceGroup::create([
+            'name' => 'Agent Office',
+            'description' => 'MeshCentral Agent Office Group',
+            'mesh_group_id' => 'mesh//agent_office',
+            'source' => 'meshcentral',
+        ]);
+
         $device = Device::create([
             'mesh_device_id' => 'node//matrix_dev_1',
             'hostname' => 'LAP-MATRIX-01',
             'ip_address' => '192.168.5.11',
             'connection_status' => 'online',
         ]);
+        $device->groups()->attach($group->id);
 
         \App\Models\DeviceConfigState::create([
             'device_id' => $device->id,
@@ -113,10 +121,19 @@ class LmcWorkflowTest extends TestCase
             ->has('complianceSummary')
             ->has('complianceTrend.labels', 7)
             ->has('complianceTrend.series', 6)
+            ->has('deviceGroups')
+            ->where('deviceGroups', function ($groups) use ($group) {
+                $found = collect($groups)->firstWhere('id', $group->id);
+                return $found !== null
+                    && $found['name'] === 'Agent Office'
+                    && $found['devices_count'] === 1;
+            })
             ->has('deviceComplianceMatrix')
-            ->where('deviceComplianceMatrix', function ($rows) {
+            ->where('deviceComplianceMatrix', function ($rows) use ($group) {
                 $row = collect($rows)->firstWhere('hostname', 'LAP-MATRIX-01');
                 return $row !== null
+                    && in_array('Agent Office', $row['groups'], true)
+                    && in_array($group->id, $row['group_ids'], true)
                     && $row['password']['status'] === 'configured'
                     && $row['wallpaper']['status'] === 'configured'
                     && $row['restart_schedule']['status'] === 'active'
@@ -407,5 +424,122 @@ class LmcWorkflowTest extends TestCase
         $auditCsv = $this->actingAs($admin)->get('/reports/export-audit');
         $auditCsv->assertStatus(200);
         $auditCsv->assertHeader('content-type', 'text/csv; charset=UTF-8');
+    }
+
+    public function test_scan_live_immediately_invalidates_deleted_scripts_and_policies_on_target(): void
+    {
+        $admin = User::where('role', 'super_admin')->first()
+            ?: User::factory()->create(['role' => 'super_admin']);
+
+        $scriptContent = file_get_contents(resource_path('scripts/windows/Get-DeviceComplianceState.ps1'));
+        $this->assertStringContainsString('run_power_schedule_restart.ps1', $scriptContent);
+        $this->assertStringContainsString('run_power_schedule_shutdown.ps1', $scriptContent);
+        $this->assertStringContainsString('LmcAutoLockWatcher.ps1', $scriptContent);
+        $this->assertStringContainsString('lock_config.json', $scriptContent);
+        $this->assertStringContainsString('Test-LmcWallpaperFile', $scriptContent);
+
+        $device = Device::create([
+            'mesh_device_id' => 'node//tampered_target_1',
+            'hostname' => 'LAP-TAMPER-01',
+            'ip_address' => '192.168.5.99',
+            'connection_status' => 'online',
+        ]);
+
+        // Seed all 6 policies (including legacy power_action) as previously deployed & active
+        $past = now()->subHour();
+        \App\Models\DeviceConfigState::create([
+            'device_id' => $device->id,
+            'config_type' => 'password_User',
+            'desired_config' => ['username' => 'User'],
+            'reported_config' => ['action' => 'set'],
+            'sync_status' => 'in_sync',
+            'last_verified_at' => $past,
+        ]);
+        \App\Models\DeviceConfigState::create([
+            'device_id' => $device->id,
+            'config_type' => 'wallpaper',
+            'desired_config' => ['name' => 'Corporate Blue'],
+            'reported_config' => ['current_wallpaper' => 'Corporate Blue'],
+            'sync_status' => 'in_sync',
+            'last_verified_at' => $past,
+        ]);
+        \App\Models\DeviceConfigState::create([
+            'device_id' => $device->id,
+            'config_type' => 'power_schedule_restart',
+            'desired_config' => ['action' => 'restart', 'mode' => 'schedule', 'scheduled_time' => '20:00', 'scheduled_days' => 'daily'],
+            'reported_config' => ['task_active' => true],
+            'sync_status' => 'in_sync',
+            'last_verified_at' => $past,
+        ]);
+        \App\Models\DeviceConfigState::create([
+            'device_id' => $device->id,
+            'config_type' => 'power_action',
+            'desired_config' => ['action' => 'shutdown', 'mode' => 'schedule', 'scheduled_time' => '22:00', 'scheduled_days' => 'daily'],
+            'reported_config' => ['task_active' => true],
+            'sync_status' => 'in_sync',
+            'last_verified_at' => $past,
+        ]);
+        \App\Models\DeviceConfigState::create([
+            'device_id' => $device->id,
+            'config_type' => 'screen_lock',
+            'desired_config' => ['action' => 'set', 'timeout_minutes' => 5],
+            'reported_config' => ['active' => true],
+            'sync_status' => 'in_sync',
+            'last_verified_at' => $past,
+        ]);
+        \App\Models\DeviceConfigState::create([
+            'device_id' => $device->id,
+            'config_type' => 'usb_storage',
+            'desired_config' => ['action' => 'block'],
+            'reported_config' => ['blocked' => true],
+            'sync_status' => 'in_sync',
+            'last_verified_at' => $past,
+        ]);
+
+        // Simulate Scan Live after C:\ProgramData\LMC scripts/files & OS policies were deleted on target laptop
+        $tamperedScanResult = \App\Integrations\MeshCentral\DTOs\CommandExecutionResult::successful(
+            stdout: '{}',
+            parsedJson: [
+                'success' => true,
+                'message' => 'Audit kepatuhan perangkat selesai.',
+                'data' => [
+                    'password' => ['configured' => false, 'cleared' => true, 'username' => 'AdminLaptop', 'never_expires' => false],
+                    'wallpaper' => ['configured' => false, 'wallpaper_path' => null],
+                    'restart_schedule' => ['active' => false, 'scheduled_time' => null, 'scheduled_days' => 'daily'],
+                    'shutdown_schedule' => ['active' => false, 'scheduled_time' => null, 'scheduled_days' => 'daily'],
+                    'screen_lock' => ['active' => false, 'timeout_minutes' => null],
+                    'usb_storage' => ['blocked' => false, 'usbstor_start' => 3],
+                ],
+            ]
+        );
+
+        $mockClient = \Mockery::mock(\App\Integrations\MeshCentral\MeshCentralClientInterface::class);
+        $mockClient->shouldReceive('runPowerShell')->once()->andReturn($tamperedScanResult);
+        $this->app->instance(\App\Integrations\MeshCentral\MeshCentralClientInterface::class, $mockClient);
+
+        $scanRes = $this->actingAs($admin)->post("/dashboard/scan/{$device->id}");
+        $scanRes->assertRedirect();
+        $scanRes->assertSessionHas('success');
+
+        $dashRes = $this->actingAs($admin)->get('/dashboard');
+        $dashRes->assertOk();
+        $dashRes->assertInertia(fn ($page) => $page
+            ->where('deviceComplianceMatrix', function ($rows) {
+                $row = collect($rows)->firstWhere('hostname', 'LAP-TAMPER-01');
+                return $row !== null
+                    && $row['password']['status'] === 'cleared'
+                    && $row['password']['label'] === 'Tanpa Sandi'
+                    && $row['wallpaper']['status'] === 'removed'
+                    && $row['wallpaper']['label'] === 'Nonaktif'
+                    && $row['restart_schedule']['status'] === 'cancelled'
+                    && $row['restart_schedule']['label'] === 'Nonaktif'
+                    && $row['shutdown_schedule']['status'] === 'cancelled'
+                    && $row['shutdown_schedule']['label'] === 'Nonaktif'
+                    && $row['screen_lock']['status'] === 'disabled'
+                    && $row['screen_lock']['label'] === 'Nonaktif'
+                    && $row['usb_storage']['status'] === 'unblocked'
+                    && $row['usb_storage']['label'] === 'Terbuka';
+            })
+        );
     }
 }

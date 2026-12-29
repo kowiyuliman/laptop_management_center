@@ -19,6 +19,10 @@ const props = defineProps({
     wallpapersCount: Number,
     profilesCount: Number,
     groupsCount: Number,
+    deviceGroups: {
+        type: Array,
+        default: () => [],
+    },
     deviceComplianceMatrix: {
         type: Array,
         default: () => [],
@@ -38,6 +42,7 @@ const props = defineProps({
 });
 
 const matrixSearch = ref('');
+const matrixGroupFilter = ref('all');
 const matrixRoomFilter = ref('all');
 const matrixStatusFilter = ref('all');
 const matrixConfigFilter = ref('all');
@@ -74,6 +79,25 @@ const scanSingleDevice = (deviceId) => {
     });
 };
 
+const availableGroups = computed(() => {
+    if (Array.isArray(props.deviceGroups) && props.deviceGroups.length > 0) {
+        return props.deviceGroups;
+    }
+    const map = new Map();
+    for (const d of props.deviceComplianceMatrix) {
+        for (const gName of (d.groups || [])) {
+            map.set(gName, (map.get(gName) || 0) + 1);
+        }
+    }
+    return Array.from(map.entries())
+        .sort((a, b) => a[0].localeCompare(b[0]))
+        .map(([name, count]) => ({ id: name, name, devices_count: count }));
+});
+
+const hasUngroupedDevices = computed(() =>
+    props.deviceComplianceMatrix.some((d) => !d.groups || d.groups.length === 0)
+);
+
 const availableRooms = computed(() => {
     const rooms = new Set();
     for (const d of props.deviceComplianceMatrix) {
@@ -89,7 +113,18 @@ const filteredMatrix = computed(() => {
             const matchHost = (d.hostname || '').toLowerCase().includes(q);
             const matchIp = (d.ip_address || '').toLowerCase().includes(q);
             const matchRoom = (d.room_name || '').toLowerCase().includes(q);
-            if (!matchHost && !matchIp && !matchRoom) return false;
+            const matchGroup = (d.groups || []).some((g) => String(g).toLowerCase().includes(q));
+            if (!matchHost && !matchIp && !matchRoom && !matchGroup) return false;
+        }
+        if (matrixGroupFilter.value !== 'all') {
+            if (matrixGroupFilter.value === 'ungrouped') {
+                if (d.groups && d.groups.length > 0) return false;
+            } else {
+                const targetVal = String(matrixGroupFilter.value);
+                const matchById = (d.group_ids || []).some((id) => String(id) === targetVal);
+                const matchByName = (d.groups || []).some((g) => String(g) === targetVal);
+                if (!matchById && !matchByName) return false;
+            }
         }
         if (matrixRoomFilter.value !== 'all' && String(d.room_number || '') !== String(matrixRoomFilter.value)) {
             return false;
@@ -116,6 +151,7 @@ const paginatedMatrix = computed(() => {
 
 const resetFilters = () => {
     matrixSearch.value = '';
+    matrixGroupFilter.value = 'all';
     matrixRoomFilter.value = 'all';
     matrixStatusFilter.value = 'all';
     matrixConfigFilter.value = 'all';
@@ -133,6 +169,7 @@ const badgeClass = (state, type) => {
     }
     if (type === 'wallpaper') {
         if (s === 'configured') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+        if (s === 'removed') return 'bg-amber-50 text-amber-700 border-amber-200';
     }
     if (type === 'restart' || type === 'shutdown') {
         if (s === 'active') return 'bg-indigo-50 text-indigo-700 border-indigo-200';
@@ -331,14 +368,25 @@ const formatDate = (dateString) => {
                     </div>
 
                     <!-- Filter Bar -->
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
                         <input
                             v-model="matrixSearch"
                             @input="currentPage = 1"
                             type="text"
-                            placeholder="Cari hostname atau IP..."
+                            placeholder="Cari hostname, IP, atau grup..."
                             class="lg:col-span-2 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                         />
+                        <select
+                            v-model="matrixGroupFilter"
+                            @change="currentPage = 1"
+                            class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        >
+                            <option value="all">Semua Grup MeshCentral</option>
+                            <option v-for="grp in availableGroups" :key="grp.id" :value="String(grp.id)">
+                                {{ grp.name }} ({{ grp.devices_count ?? 0 }})
+                            </option>
+                            <option v-if="hasUngroupedDevices" value="ungrouped">Tanpa Grup</option>
+                        </select>
                         <select
                             v-model="matrixRoomFilter"
                             @change="currentPage = 1"
@@ -399,9 +447,18 @@ const formatDate = (dateString) => {
                                     <Link :href="`/devices/${dev.id}`" class="font-bold text-slate-900 hover:text-blue-600 block">
                                         {{ dev.hostname }}
                                     </Link>
-                                    <span class="text-[11px] font-mono text-slate-400">
-                                        {{ dev.ip_address || '—' }}<template v-if="dev.room_name"> · {{ dev.room_name }}</template>
-                                    </span>
+                                    <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
+                                        <span class="font-mono">
+                                            {{ dev.ip_address || '—' }}<template v-if="dev.room_name"> · {{ dev.room_name }}</template>
+                                        </span>
+                                        <span
+                                            v-for="grpName in (dev.groups || [])"
+                                            :key="grpName"
+                                            class="inline-flex items-center rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 border border-blue-100"
+                                        >
+                                            {{ grpName }}
+                                        </span>
+                                    </div>
                                 </td>
                                 <td class="py-3 px-3">
                                     <span

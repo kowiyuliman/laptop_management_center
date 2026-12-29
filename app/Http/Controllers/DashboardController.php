@@ -47,6 +47,16 @@ class DashboardController extends Controller
         $profilesCount = PowerProfile::count();
         $groupsCount = DeviceGroup::count();
 
+        $deviceGroups = DeviceGroup::withCount('devices')
+            ->orderBy('name', 'asc')
+            ->get(['id', 'name'])
+            ->map(fn(DeviceGroup $group) => [
+                'id' => $group->id,
+                'name' => $group->name,
+                'devices_count' => $group->devices_count,
+            ])
+            ->values();
+
         $allDevices = Device::with(['configStates', 'groups:id,name'])
             ->orderBy('hostname', 'asc')
             ->get(['id', 'hostname', 'ip_address', 'connection_status', 'last_seen_at']);
@@ -82,6 +92,7 @@ class DashboardController extends Controller
             'wallpapersCount' => $wallpapersCount,
             'profilesCount' => $profilesCount,
             'groupsCount' => $groupsCount,
+            'deviceGroups' => $deviceGroups,
             'deviceComplianceMatrix' => $deviceComplianceMatrix,
             'complianceSummary' => $complianceSummary,
             'complianceTrend' => $complianceTrend,
@@ -179,6 +190,7 @@ class DashboardController extends Controller
             'connection_status' => $device->connection_status,
             'last_seen_at' => $device->last_seen_at?->toIso8601String(),
             'groups' => $device->groups->pluck('name')->values()->all(),
+            'group_ids' => $device->groups->pluck('id')->values()->all(),
             'password' => $this->resolvePasswordState($device->configStates),
             'wallpaper' => $this->resolveWallpaperState($states->get('wallpaper')),
             'restart_schedule' => $this->resolvePowerScheduleState($states->get('power_schedule_restart'), $legacyPower, 'restart'),
@@ -227,6 +239,14 @@ class DashboardController extends Controller
         }
 
         if ($state->sync_status !== 'in_sync') {
+            if (!empty($state->reported_config['removed_on_target'])) {
+                return [
+                    'status' => 'removed',
+                    'label' => 'Nonaktif',
+                    'detail' => $state->desired_config['name'] ?? null,
+                ];
+            }
+
             return ['status' => 'failed', 'label' => 'Gagal', 'detail' => $state->desired_config['name'] ?? null];
         }
 

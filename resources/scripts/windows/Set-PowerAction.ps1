@@ -180,6 +180,7 @@ try {
 
         $forceFlagLiteral = if ($isForce) { '$true' } else { '$false' }
         $escapedMsgLiteral = $cleanMsg.Replace("'", "''")
+        $daysLowerLiteral = $ScheduledDays.ToLower()
         $runnerContent = @"
 `$ErrorActionPreference = "Continue"
 `$logFile = "$logFile"
@@ -189,7 +190,38 @@ function Write-LmcLog([string]`$text) {
     } catch {}
 }
 
-Write-LmcLog "Task triggered: action=$actionLower flag=$actionFlag timeout=$timeout force=$forceFlagLiteral"
+`$now = Get-Date
+`$scheduledDays = "$daysLowerLiteral"
+`$schedHour = $hour
+`$schedMinute = $minute
+
+# Gate 1: Enforce weekday restriction if configured for weekdays only
+if (`$scheduledDays -eq "weekdays" -and (`$now.DayOfWeek -eq [DayOfWeek]::Saturday -or `$now.DayOfWeek -eq [DayOfWeek]::Sunday)) {
+    Write-LmcLog "BLOCKED: Hari ini `$(`$now.DayOfWeek) di luar jadwal Hari Kerja (Senin-Jumat)."
+    [System.Environment]::Exit(0)
+}
+
+# Gate 2: Strict Time-Window Guard (only allow execution within -30s to +300s of exact scheduled HH:mm)
+`$targetToday = `$now.Date.AddHours(`$schedHour).AddMinutes(`$schedMinute)
+`$candidates = @(
+    (`$now - `$targetToday).TotalSeconds,
+    (`$now - `$targetToday.AddDays(-1)).TotalSeconds,
+    (`$now - `$targetToday.AddDays(1)).TotalSeconds
+)
+`$inWindow = `$false
+foreach (`$delta in `$candidates) {
+    if (`$delta -ge -30 -and `$delta -le 300) {
+        `$inWindow = `$true
+        break
+    }
+}
+
+if (-not `$inWindow) {
+    Write-LmcLog "BLOCKED: Jam sekarang `$(`$now.ToString('HH:mm:ss')) di luar jendela jadwal $normalizedTime (toleransi maks 5 menit)."
+    [System.Environment]::Exit(0)
+}
+
+Write-LmcLog "ALLOWED: Task triggered on schedule ($normalizedTime): action=$actionLower flag=$actionFlag timeout=$timeout force=$forceFlagLiteral"
 try { & shutdown.exe /a 2>`$null } catch {}
 
 `$cmdArgs = @("$actionFlag")
@@ -202,13 +234,17 @@ Write-LmcLog "shutdown.exe exit_code=`$code output=`$out"
 "@
         Set-Content -Path $runnerFile -Value $runnerContent -Encoding UTF8 -Force
 
-        # 4. Register Scheduled Task (Allow running on battery & AC, StartWhenAvailable, WakeToRun)
+        # 4. Register Scheduled Task (Allow running on battery & AC; NO StartWhenAvailable so missed schedules never run on morning boot)
         $taskCreated = $false
         $taskError = $null
         $runnerArgs = "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$runnerFile`""
 
         try {
             if (Get-Command Register-ScheduledTask -ErrorAction SilentlyContinue) {
+                try {
+                    Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue | Out-Null
+                } catch {}
+
                 $schedAction = New-ScheduledTaskAction -Execute "powershell.exe" -Argument $runnerArgs
 
                 if ($ScheduledDays.ToLower() -eq "weekdays") {
@@ -221,8 +257,6 @@ Write-LmcLog "shutdown.exe exit_code=`$code output=`$out"
                 $schedSettings = New-ScheduledTaskSettingsSet `
                     -AllowStartIfOnBatteries `
                     -DontStopIfGoingOnBatteries `
-                    -StartWhenAvailable `
-                    -WakeToRun `
                     -ExecutionTimeLimit (New-TimeSpan -Minutes 10)
 
                 Register-ScheduledTask -TaskName $taskName -Action $schedAction -Trigger $schedTrigger -Principal $schedPrincipal -Settings $schedSettings -Force | Out-Null
@@ -257,7 +291,7 @@ Write-LmcLog "shutdown.exe exit_code=`$code output=`$out"
         $actionWord = if ($actionFlag -eq "/r") { "Restart" } else { "Shutdown" }
         $daysWord   = if ($ScheduledDays.ToLower() -eq "weekdays") { "Setiap Hari Kerja (Senin-Jumat)" } else { "Setiap Hari" }
 
-        Output-JsonResult -Success $true -Message "Jadwal otomatis $actionWord berhasil didaftarkan: $daysWord pukul $normalizedTime (Aktif di baterai & AC, toleransi simpan $timeout detik)." -Data @{
+        Output-JsonResult -Success $true -Message "Jadwal otomatis $actionWord berhasil didaftarkan: $daysWord tepat pukul $normalizedTime (Hanya berjalan pada jam jadwal, aktif di baterai & AC)." -Data @{
             action               = $actionLower
             schedule_type        = $scheduleType
             task_name            = $taskName
@@ -268,7 +302,8 @@ Write-LmcLog "shutdown.exe exit_code=`$code output=`$out"
             countdown_seconds    = $timeout
             force                = $isForce
             allow_on_batteries   = $true
-            start_when_available = $true
+            start_when_available = $false
+            strict_time_window   = $true
             next_run_time        = $nextRunStr
         } -ExitCode 0
     }

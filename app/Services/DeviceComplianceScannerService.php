@@ -69,21 +69,39 @@ class DeviceComplianceScannerService
 
     protected function syncPasswordState(Device $device, array $pwd, $scanStartedAt, $now): void
     {
+        $existingPasswordStates = DeviceConfigState::where('device_id', $device->id)
+            ->where('config_type', 'like', 'password_%')
+            ->get();
+
         if (empty($pwd['configured']) && empty($pwd['cleared'])) {
+            foreach ($existingPasswordStates as $oldState) {
+                if (!$this->isStaleScan($oldState, $scanStartedAt)) {
+                    $oldState->update([
+                        'reported_config' => array_merge($oldState->reported_config ?? [], [
+                            'action' => 'clear',
+                            'removed_on_target' => true,
+                            'scanned_live' => true,
+                        ]),
+                        'last_verified_at' => $now,
+                        'sync_status' => 'in_sync',
+                    ]);
+                }
+            }
             return;
         }
 
         $username = $pwd['username'] ?? 'User';
         $configType = "password_{$username}";
-        $existing = DeviceConfigState::where('device_id', $device->id)
-            ->where('config_type', $configType)
-            ->first();
+        $existing = $existingPasswordStates->firstWhere('config_type', $configType);
 
         if ($this->isStaleScan($existing, $scanStartedAt)) {
             return;
         }
 
-        $action = !empty($pwd['cleared']) ? 'clear' : ($existing?->reported_config['action'] ?? 'set');
+        $prevAction = $existing?->reported_config['action'] ?? null;
+        $action = !empty($pwd['cleared'])
+            ? 'clear'
+            : (in_array($prevAction, ['set', 'reset_default'], true) ? $prevAction : 'set');
 
         DeviceConfigState::updateOrCreate(
             ['device_id' => $device->id, 'config_type' => $configType],
@@ -102,6 +120,13 @@ class DeviceComplianceScannerService
                 'sync_status' => 'in_sync',
             ]
         );
+
+        // Clean up any stale password_* state under a different username so Dashboard resolves the real account
+        foreach ($existingPasswordStates as $otherState) {
+            if ($otherState->config_type !== $configType && !$this->isStaleScan($otherState, $scanStartedAt)) {
+                $otherState->delete();
+            }
+        }
     }
 
     protected function syncWallpaperState(Device $device, array $wp, $scanStartedAt, $now): void
@@ -117,12 +142,14 @@ class DeviceComplianceScannerService
         if (!empty($wp['configured'])) {
             $path = $wp['wallpaper_path'] ?? '';
             $name = $existing?->desired_config['name'] ?? ($path ? basename($path) : 'Terpasang (Live)');
+            $reported = $existing?->reported_config ?? [];
+            unset($reported['removed_on_target']);
 
             DeviceConfigState::updateOrCreate(
                 ['device_id' => $device->id, 'config_type' => 'wallpaper'],
                 [
                     'desired_config' => array_merge($existing?->desired_config ?? [], ['name' => $name]),
-                    'reported_config' => array_merge($existing?->reported_config ?? [], [
+                    'reported_config' => array_merge($reported, [
                         'current_wallpaper' => $name,
                         'applied_path' => $path,
                         'scanned_live' => true,
@@ -133,7 +160,12 @@ class DeviceComplianceScannerService
             );
         } elseif ($existing) {
             $existing->update([
-                'reported_config' => ['current_wallpaper' => null, 'scanned_live' => true],
+                'reported_config' => [
+                    'current_wallpaper' => null,
+                    'applied_path' => null,
+                    'removed_on_target' => true,
+                    'scanned_live' => true,
+                ],
                 'last_verified_at' => $now,
                 'sync_status' => 'mismatch',
             ]);
@@ -149,6 +181,14 @@ class DeviceComplianceScannerService
         if ($this->isStaleScan($existing, $scanStartedAt)) {
             return;
         }
+
+        $legacyPower = DeviceConfigState::where('device_id', $device->id)
+            ->where('config_type', 'power_action')
+            ->first();
+        $hasMatchingLegacySchedule = $legacyPower !== null
+            && ($legacyPower->desired_config['mode'] ?? null) === 'schedule'
+            && ($legacyPower->desired_config['action'] ?? null) === $action
+            && !$this->isStaleScan($legacyPower, $scanStartedAt);
 
         if (!empty($sched['active'])) {
             DeviceConfigState::updateOrCreate(
@@ -166,17 +206,38 @@ class DeviceComplianceScannerService
                     'sync_status' => 'in_sync',
                 ]
             );
-        } elseif ($existing) {
-            $existing->update([
-                'desired_config' => [
-                    'action' => $action,
-                    'mode' => 'cancel_schedule',
-                    'task_active' => false,
-                ],
-                'reported_config' => ['task_active' => false, 'scanned_live' => true],
-                'last_verified_at' => $now,
-                'sync_status' => 'in_sync',
-            ]);
+        } elseif ($existing || $hasMatchingLegacySchedule) {
+            DeviceConfigState::updateOrCreate(
+                ['device_id' => $device->id, 'config_type' => $configType],
+                [
+                    'desired_config' => [
+                        'action' => $action,
+                        'mode' => 'cancel_schedule',
+                        'task_active' => false,
+                    ],
+                    'reported_config' => [
+                        'active' => false,
+                        'task_active' => false,
+                        'removed_on_target' => true,
+                        'scanned_live' => true,
+                    ],
+                    'last_verified_at' => $now,
+                    'sync_status' => 'in_sync',
+                ]
+            );
+
+            if ($hasMatchingLegacySchedule) {
+                $legacyPower->update([
+                    'desired_config' => [
+                        'action' => $action,
+                        'mode' => 'cancel_schedule',
+                        'task_active' => false,
+                    ],
+                    'reported_config' => ['task_active' => false, 'scanned_live' => true],
+                    'last_verified_at' => $now,
+                    'sync_status' => 'in_sync',
+                ]);
+            }
         }
     }
 

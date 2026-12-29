@@ -50,10 +50,10 @@ start "" cmd /c "ping 127.0.0.1 -n 4 >nul & start http://localhost:8000"
 echo [LMC] Memulai seluruh layanan aplikasi...
 echo.
 echo ===============================================================================
-echo  [>] Web App      : http://localhost:8000
-echo  [>] Vite Dev     : http://localhost:5173
-echo  [>] Worker Deploy: Jalur VIP [queue=default]
-echo  [>] Worker Scan  : 2 Worker Paralel [queue=compliance]
+echo  [^>] Web App      : http://localhost:8000
+echo  [^>] Vite Dev     : http://localhost:5173
+echo  [^>] Worker Deploy: Jalur VIP [queue=default]
+echo  [^>] Worker Scan  : 2 Worker Paralel [queue=compliance]
 echo -------------------------------------------------------------------------------
 echo  Browser akan terbuka otomatis dalam 3 detik.
 echo  Tekan [Ctrl + C] di jendela ini untuk menghentikan seluruh layanan.
