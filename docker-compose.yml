@@ -12,9 +12,13 @@ services:
       - .env
     environment:
       TZ: "${APP_TIMEZONE:-Asia/Jakarta}"
-      DB_CONNECTION: "${DB_CONNECTION:-mysql}"
+      DB_CONNECTION: "mysql"
       DB_HOST: "${DOCKER_DB_HOST:-db}"
       DB_PORT: "${DOCKER_DB_PORT:-3306}"
+      DB_DATABASE: "${DOCKER_DB_DATABASE:-lmc_db}"
+      DB_USERNAME: "${DOCKER_DB_USERNAME:-lmc}"
+      DB_PASSWORD: "${DOCKER_DB_PASSWORD:-LmcDatabase2026!}"
+      SESSION_SECURE_COOKIE: "${DOCKER_SESSION_SECURE_COOKIE:-false}"
       QUEUE_EXTERNAL_WORKER: "true"
       MESHCENTRAL_NODE_PATH: "/usr/local/bin/node"
     volumes:
@@ -37,10 +41,10 @@ services:
       - "--max-allowed-packet=128M"
     environment:
       TZ: "${APP_TIMEZONE:-Asia/Jakarta}"
-      MARIADB_DATABASE: "${DB_DATABASE:-lmc_db}"
-      MARIADB_USER: "${DB_USERNAME:-lmc}"
-      MARIADB_PASSWORD: "${DB_PASSWORD:-LmcServer2026!}"
-      MARIADB_ROOT_PASSWORD: "${DB_ROOT_PASSWORD:-LmcRoot2026!}"
+      MARIADB_DATABASE: "${DOCKER_DB_DATABASE:-lmc_db}"
+      MARIADB_USER: "${DOCKER_DB_USERNAME:-lmc}"
+      MARIADB_PASSWORD: "${DOCKER_DB_PASSWORD:-LmcDatabase2026!}"
+      MARIADB_ROOT_PASSWORD: "${DOCKER_DB_ROOT_PASSWORD:-LmcRootDatabase2026!}"
     volumes:
       - lmc_db_data:/var/lib/mysql
       - ./docker/mysql/initdb:/docker-entrypoint-initdb.d:ro
