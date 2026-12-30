@@ -15,6 +15,8 @@ return [
 
     'default' => env('QUEUE_CONNECTION', 'database'),
 
+    'external_worker' => (bool) env('QUEUE_EXTERNAL_WORKER', false),
+
     /*
     |--------------------------------------------------------------------------
     | Queue Connections

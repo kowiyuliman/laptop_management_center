@@ -141,7 +141,8 @@ class DeviceComplianceScannerService
 
         if (!empty($wp['configured'])) {
             $path = $wp['wallpaper_path'] ?? '';
-            $name = $existing?->desired_config['name'] ?? ($path ? basename($path) : 'Terpasang (Live)');
+            $normalizedBase = $path ? basename(str_replace('\\', '/', $path)) : '';
+            $name = $existing?->desired_config['name'] ?? ($normalizedBase ?: 'Terpasang (Live)');
             $reported = $existing?->reported_config ?? [];
             unset($reported['removed_on_target']);
 

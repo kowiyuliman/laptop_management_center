@@ -66,9 +66,10 @@ class WallpaperService
         ?int $userId = null
     ): Wallpaper {
         $wallpaper = Wallpaper::findOrFail($id);
-        $oldFile = storage_path('app/' . $wallpaper->file_path);
+        $normalizedRel = str_replace('\\', '/', (string)$wallpaper->file_path);
+        $oldFile = storage_path('app/' . $normalizedRel);
         if (!file_exists($oldFile)) {
-            $oldFile = storage_path('app/private/wallpapers/' . basename($wallpaper->file_path));
+            $oldFile = storage_path('app/private/wallpapers/' . basename($normalizedRel));
         }
 
         $updateData = [
@@ -131,9 +132,10 @@ class WallpaperService
     public function deleteWallpaper(int $id, ?int $userId = null): bool
     {
         $wallpaper = Wallpaper::findOrFail($id);
-        $fullPath = storage_path('app/' . $wallpaper->file_path);
+        $normalizedRel = str_replace('\\', '/', (string)$wallpaper->file_path);
+        $fullPath = storage_path('app/' . $normalizedRel);
         if (!file_exists($fullPath)) {
-            $fullPath = storage_path('app/private/wallpapers/' . basename($wallpaper->file_path));
+            $fullPath = storage_path('app/private/wallpapers/' . basename($normalizedRel));
         }
 
         if (file_exists($fullPath)) {
@@ -173,9 +175,10 @@ class WallpaperService
      */
     public function getOptimizedWallpaper(Wallpaper $wallpaper): array
     {
-        $rawPath = storage_path('app/' . $wallpaper->file_path);
+        $normalizedRel = str_replace('\\', '/', (string)$wallpaper->file_path);
+        $rawPath = storage_path('app/' . $normalizedRel);
         if (!file_exists($rawPath)) {
-            $rawPath = storage_path('app/private/wallpapers/' . basename($wallpaper->file_path));
+            $rawPath = storage_path('app/private/wallpapers/' . basename($normalizedRel));
         }
 
         if (!file_exists($rawPath)) {

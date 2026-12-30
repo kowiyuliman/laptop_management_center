@@ -179,26 +179,32 @@ class DeploymentService
      */
     public function triggerWorkerBackground(): void
     {
-        if (app()->environment('testing')) {
+        if (app()->environment('testing') || config('queue.external_worker', false)) {
             return;
         }
 
         try {
             $artisan = base_path('artisan');
-            $phpBinary = 'C:\\laragon\\bin\\php\\php-8.3.33-Win32-vs16-x64\\php.exe';
-            if (!file_exists($phpBinary)) {
-                if (defined('PHP_BINARY') && str_ends_with(strtolower(PHP_BINARY), 'php.exe') && file_exists(PHP_BINARY)) {
-                    $phpBinary = PHP_BINARY;
-                } else {
-                    $phpBinary = 'php';
-                }
-            }
-
             if (PHP_OS_FAMILY === 'Windows') {
-                $cmd = "cmd /c start \"\" /B \"{$phpBinary}\" \"{$artisan}\" queue:work --stop-when-empty";
+                $phpBinary = 'C:\\laragon\\bin\\php\\php-8.3.33-Win32-vs16-x64\\php.exe';
+                if (!file_exists($phpBinary)) {
+                    if (defined('PHP_BINARY') && str_ends_with(strtolower(PHP_BINARY), 'php.exe') && file_exists(PHP_BINARY)) {
+                        $phpBinary = PHP_BINARY;
+                    } else {
+                        $phpBinary = 'php';
+                    }
+                }
+                $cmd = "cmd /c start \"\" /B \"{$phpBinary}\" \"{$artisan}\" queue:work --queue=default --stop-when-empty";
                 pclose(popen($cmd, "r"));
             } else {
-                exec("\"{$phpBinary}\" \"{$artisan}\" queue:work --stop-when-empty > /dev/null 2>&1 &");
+                $phpBinary = 'php';
+                foreach ([PHP_BINDIR . '/php', '/usr/local/bin/php', '/usr/bin/php'] as $candidate) {
+                    if (is_executable($candidate)) {
+                        $phpBinary = $candidate;
+                        break;
+                    }
+                }
+                exec("\"{$phpBinary}\" \"{$artisan}\" queue:work --queue=default --stop-when-empty > /dev/null 2>&1 &");
             }
         } catch (\Throwable $e) {
             // Background process spawn is best-effort

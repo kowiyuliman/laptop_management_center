@@ -190,6 +190,19 @@ class MeshCtrlAdapter implements MeshCentralClientInterface
                     $env[$targetKey] = (string)$val;
                 }
             }
+        } else {
+            $linuxDefaults = [
+                'PATH' => '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',
+                'HOME' => sys_get_temp_dir(),
+            ];
+            foreach ($linuxDefaults as $key => $val) {
+                $lk = strtolower($key);
+                if (!isset($seenLower[$lk]) || $env[$seenLower[$lk]] === '') {
+                    $targetKey = $seenLower[$lk] ?? $key;
+                    $seenLower[$lk] = $targetKey;
+                    $env[$targetKey] = (string)$val;
+                }
+            }
         }
 
         return $env;
@@ -356,6 +369,12 @@ class MeshCtrlAdapter implements MeshCentralClientInterface
             foreach ($candidates as $candidate) {
                 if (file_exists($candidate)) {
                     return $candidate;
+                }
+            }
+        } else {
+            foreach (['/usr/local/bin/node', '/usr/bin/node'] as $linuxNode) {
+                if (is_executable($linuxNode)) {
+                    return $linuxNode;
                 }
             }
         }
