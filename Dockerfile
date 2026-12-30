@@ -93,10 +93,10 @@ COPY docker/php/zz-docker.conf /usr/local/etc/php-fpm.d/zz-docker.conf
 COPY docker/supervisor/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 
-# Normalize line endings (CRLF -> LF safe) and set initial permissions
+# Normalize line endings (CRLF -> LF safe), clear dev bootstrap cache, and discover prod packages
 RUN sed -i 's/\r$//' /usr/local/bin/entrypoint.sh \
     && chmod +x /usr/local/bin/entrypoint.sh \
-    && rm -f /var/www/html/public/hot \
+    && rm -f /var/www/html/public/hot /var/www/html/bootstrap/cache/*.php \
     && mkdir -p \
         /var/www/html/storage/app/public \
         /var/www/html/storage/app/private/wallpapers/optimized \
@@ -107,6 +107,7 @@ RUN sed -i 's/\r$//' /usr/local/bin/entrypoint.sh \
         /var/www/html/storage/logs \
         /var/www/html/bootstrap/cache \
         /run/php \
+    && php artisan package:discover --ansi \
     && chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
 
 EXPOSE 80

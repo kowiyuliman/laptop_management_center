@@ -5,8 +5,8 @@ cd /var/www/html
 
 echo "[LMC] Initializing Laptop Management Center container..."
 
-# 1. Ensure Vite dev marker does not exist in production
-rm -f /var/www/html/public/hot
+# 1. Ensure Vite dev marker and any stale dev package cache do not exist in production
+rm -f /var/www/html/public/hot /var/www/html/bootstrap/cache/*.php
 
 # 2. Ensure required writable directories exist (including mounted host volumes)
 mkdir -p \
