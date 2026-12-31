@@ -1,78 +1,80 @@
-# Panduan Migrasi & Deploy Docker — Laptop Management Center (`192.168.200.8`)
+# Panduan Deploy Docker & Central PostgreSQL 16 — Server Debian (`192.168.200.8`)
 
-Arsitektur Docker ini sudah dikonfigurasi *all-in-one* siap produksi untuk **LMC**:
-- **`lmc-app`**: Nginx + PHP 8.3-FPM + Node.js 20 (`meshctrl.cjs`) + **Supervisor** (1 Worker VIP `queue=default` untuk Deploy & 2 Worker Paralel `queue=compliance` untuk Scan Live).
-- **`lmc-db`**: MariaDB 10.11 (`utf8mb4`, persistent volume `lmc_db_data`, auto-healthcheck, dan auto-import `.sql`).
+Arsitektur Docker ini menyiapkan sekaligus **Central PostgreSQL 16** (sebagai pusat database seluruh aplikasi Anda di `192.168.200.8`) dan **Laptop Management Center (LMC)**:
 
----
-
-## 1. Data & Wallpaper Sudah Terbawa Otomatis di Repository
-Repository private ini sudah menyertakan langsung:
-- **Backup Database Lengkap**: `docker/mysql/initdb/01-lmc_db.sql` *(otomatis di-import ke MariaDB 11.4 saat container pertama kali dinyalakan)*.
-- **Seluruh Aset Gambar Wallpaper**: `storage/app/private/wallpapers/`.
-
-Anda hanya perlu mencatat nilai `APP_KEY` dari file `.env` di laptop lama agar cocok dengan data lama.
+- **`central-postgres` (PostgreSQL 16 — Debian Bookworm)**:
+  - Host / Port Eksternal: `192.168.200.8:5432` *(bisa langsung dibuka via DBeaver / pgAdmin / HeidiSQL)*
+  - Host Internal Antar-Docker: `central-postgres:5432` *(network bersama: `central-postgres-net`)*
+  - Username: `root`
+  - Password: `!123qwe`
+  - Database LMC: `lmc_db` *(19.458 baris data lama + seluruh gambar Wallpaper sudah terpaket otomatis!)*
+- **`lmc-app`**:
+  - Nginx + PHP 8.3-FPM (`pdo_pgsql`) + Node.js 20 (`meshctrl.cjs`) + **Supervisor** (1 Worker VIP `queue=default` & 2 Worker Paralel `queue=compliance`).
 
 ---
 
-## 2. Langkah Deploy di Server Docker (`192.168.200.8`)
+## 1. Langkah Deploy di Server Debian (`192.168.200.8`)
 
-### A. Clone Repository di Server
+### A. Clone Repository & Siapkan `.env`
 ```bash
 git clone https://github.com/kowiyuliman/laptop_management_center.git
 cd laptop_management_center
-```
-
-### B. Siapkan File `.env`
-```bash
 cp .env.docker .env
 nano .env
 ```
-Sesuaikan nilai berikut di dalam `.env`:
-- `APP_PORT=8080` *(ubah ke `80` atau port lain jika diinginkan, lalu sesuaikan `APP_URL=http://192.168.200.8:8080`)*
-- `APP_KEY=` *(isi dengan `APP_KEY` dari laptop lama jika migrasi database, atau biarkan kosong jika instalasi baru)*
+Di dalam `.env`, sesuaikan:
 - `MESHCENTRAL_USER=` dan `MESHCENTRAL_PASSWORD=` *(isi kredensial akun MeshCentral Anda)*
-- `MESHCENTRAL_URL=https://192.168.200.3` *(jalur LAN cepat ke server MeshCentral)*
+- `APP_KEY=` *(opsional: samakan dengan `APP_KEY` laptop lama)*
 
-### C. (Opsional) Auto-Import Database Lama Sebelum Start Pertama
-Taruh file backup `lmc_db.sql` ke dalam folder `docker/mysql/initdb/` **sebelum** menjalankan `docker compose up`:
-```bash
-cp /lokasi/backup/lmc_db.sql ./docker/mysql/initdb/01-lmc_db.sql
-```
-*(Catatan: Pastikan di dalam file `lmc_db.sql` tidak ada baris `CREATE DATABASE` / `USE nama_db_lain` yang berbeda dari `lmc_db`, atau import setelah container menyala melalui langkah di Bagian 4).*
-
-### D. Jalankan Build & Start Container
+### B. Build & Jalankan Seluruh Layanan
 ```bash
 docker compose up -d --build
 ```
-
-Pantau proses inisialisasi hingga muncul `Starting Nginx, PHP-FPM, VIP Deploy Worker, and 2 Parallel Scan Workers...`:
+Pantau proses migrasi otomatis:
 ```bash
 docker compose logs -f app
 ```
+Saat pertama kali menyala, `lmc-app` otomatis membuat seluruh tabel di PostgreSQL 16, me-restore **19.458 baris data lama** Anda dari `database/snapshots/lmc_migration_snapshot.json.gz`, menyinkronkan *auto-increment sequence* PostgreSQL, dan menyalakan web beserta 3 queue worker.
 
-Akses aplikasi melalui browser di jaringan kantor:
-- **URL**: `http://192.168.200.8:8080`
-- **Login Default** *(jika tanpa import DB lama)*: `superadmin@lmc.local` / password: `password`
+Akses aplikasi melalui browser:
+- **URL**: `http://192.168.200.8:8080` *(login menggunakan akun admin lama Anda)*
 
 ---
 
-## 3. Perintah Operasional Sehari-hari di Server
+## 2. Cara Menambahkan Aplikasi ke-2, ke-3, dst. ke `central-postgres`
+
+Karena `central-postgres` memakai jaringan bersama **`central-postgres-net`** dan membuka port **`5432`**:
+
+1. **Buat database baru untuk aplikasi lain** (lewat DBeaver/pgAdmin ke `192.168.200.8:5432`, atau via terminal):
+   ```bash
+   docker exec -it central-postgres psql -U root -d postgres -c "CREATE DATABASE nama_aplikasi_baru;"
+   ```
+2. **Jika aplikasi baru berjalan di Docker** pada server `192.168.200.8`, tambahkan network `central-postgres-net` di `docker-compose.yml` aplikasi baru tersebut:
+   ```yaml
+   networks:
+     central-postgres-net:
+       external: true
+   ```
+   Lalu di `.env` aplikasi baru cukup arahkan ke:
+   - `DB_CONNECTION=pgsql`
+   - `DB_HOST=central-postgres`
+   - `DB_PORT=5432`
+   - `DB_USERNAME=root`
+   - `DB_PASSWORD=!123qwe`
+3. **Tips Penting Saat Restart/Update LMC Saja:**
+   Agar `central-postgres` tidak ikut mati ketika aplikasi lain sedang memakainya, saat me-restart atau meng-update khusus LMC gunakan nama service `app`:
+   ```bash
+   git pull
+   docker compose up -d --build app
+   ```
+
+---
+
+## 3. Perintah Operasional & Backup PostgreSQL
 
 | Kebutuhan | Perintah |
 | :--- | :--- |
 | Cek status container | `docker compose ps` |
-| Lihat log aplikasi & queue worker | `docker compose logs -f app` |
-| Cek status semua worker Supervisor | `docker exec lmc-app supervisorctl status` |
-| Restart aplikasi setelah ubah `.env` | `docker compose restart app` |
-| Update fitur baru dari GitHub | `git pull && docker compose up -d --build` |
-
----
-
-## 4. Cara Import Database `.sql` Secara Manual (Jika Container Sudah Berjalan)
-Jika container sudah terlanjur menyala dan Anda ingin meng-import `lmc_db.sql`:
-```bash
-docker exec -i lmc-db mariadb -u lmc -p'LmcDatabase2026!' lmc_db < lmc_db.sql
-docker exec lmc-app php artisan migrate --force
-docker exec lmc-app php artisan optimize:clear
-```
+| Cek status 5 proses Supervisor LMC | `docker exec lmc-app supervisorctl -c /etc/supervisor/conf.d/supervisord.conf status` |
+| Backup database PostgreSQL `lmc_db` | `docker exec central-postgres pg_dump -U root lmc_db > backup_lmc_$(date +%F).sql` |
+| Masuk ke console SQL PostgreSQL | `docker exec -it central-postgres psql -U root -d lmc_db` |

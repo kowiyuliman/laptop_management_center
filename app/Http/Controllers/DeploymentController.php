@@ -43,9 +43,10 @@ class DeploymentController extends Controller
         }
 
         if ($search = $request->input('search')) {
-            $itemsQuery->whereHas('device', function ($q) use ($search) {
-                $q->where('hostname', 'like', "%{$search}%")
-                  ->orWhere('ip_address', 'like', "%{$search}%");
+            $likeOp = \Illuminate\Support\Facades\DB::connection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
+            $itemsQuery->whereHas('device', function ($q) use ($search, $likeOp) {
+                $q->where('hostname', $likeOp, "%{$search}%")
+                  ->orWhere('ip_address', $likeOp, "%{$search}%");
             });
         }
 

@@ -39,18 +39,22 @@ if [ -z "${APP_KEY}" ]; then
     fi
 fi
 
-# 5. Wait for Database (MariaDB/MySQL) to accept connections
-if [ "${DB_CONNECTION:-mysql}" = "mysql" ] || [ "${DB_CONNECTION}" = "mariadb" ]; then
-    echo "[LMC] Waiting for database at ${DB_HOST:-db}:${DB_PORT:-3306}..."
+# 5. Wait for Database (PostgreSQL / MariaDB / MySQL) to accept connections
+if [ "${DB_CONNECTION:-pgsql}" != "sqlite" ]; then
+    echo "[LMC] Waiting for [${DB_CONNECTION:-pgsql}] database at ${DB_HOST:-central-postgres}:${DB_PORT:-5432}..."
     ATTEMPTS=0
     until php -r '
-        $host = getenv("DB_HOST") ?: "db";
-        $port = getenv("DB_PORT") ?: "3306";
+        $conn = getenv("DB_CONNECTION") ?: "pgsql";
+        $host = getenv("DB_HOST") ?: "central-postgres";
+        $port = getenv("DB_PORT") ?: ($conn === "pgsql" ? "5432" : "3306");
         $db   = getenv("DB_DATABASE") ?: "lmc_db";
-        $user = getenv("DB_USERNAME") ?: "lmc";
-        $pass = getenv("DB_PASSWORD") ?: "";
+        $user = getenv("DB_USERNAME") ?: "root";
+        $pass = getenv("DB_PASSWORD") !== false ? getenv("DB_PASSWORD") : "!123qwe";
+        $dsn  = $conn === "pgsql"
+            ? "pgsql:host={$host};port={$port};dbname={$db}"
+            : "mysql:host={$host};port={$port};dbname={$db}";
         try {
-            new PDO("mysql:host={$host};port={$port};dbname={$db}", $user, $pass, [PDO::ATTR_TIMEOUT => 3]);
+            new PDO($dsn, $user, $pass, [PDO::ATTR_TIMEOUT => 3]);
             exit(0);
         } catch (Throwable $e) {
             exit(1);
@@ -66,29 +70,41 @@ if [ "${DB_CONNECTION:-mysql}" = "mysql" ] || [ "${DB_CONNECTION}" = "mariadb" ]
     echo "[LMC] Database connection verified."
 fi
 
-# 6. Run storage link, migrations, and safe initial admin bootstrap
+# 6. Run storage link, migrations, and automatic snapshot data migration (if fresh DB)
 php artisan storage:link --force >/dev/null 2>&1 || true
 php artisan migrate --force --ansi
 
-# Bootstrap default Super Admin account only when users table is completely empty
-php -r '
+USER_COUNT=$(php -r '
 require "/var/www/html/vendor/autoload.php";
 $app = require "/var/www/html/bootstrap/app.php";
-$kernel = $app->make(Illuminate\Contracts\Console\Kernel::class);
-$kernel->bootstrap();
-try {
-    if (\App\Models\User::count() === 0) {
-        \App\Models\User::create([
-            "name" => "Super Administrator",
-            "email" => "superadmin@lmc.local",
-            "password" => \Illuminate\Support\Facades\Hash::make("password"),
-            "role" => "super_admin",
-            "is_active" => true,
-        ]);
-        echo "[LMC] Default admin created (superadmin@lmc.local).\n";
-    }
-} catch (Throwable $e) {}
-'
+$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+try { echo \App\Models\User::count(); } catch (Throwable $e) { echo "0"; }
+')
+
+if [ "${USER_COUNT}" = "0" ]; then
+    if [ -f /var/www/html/database/snapshots/lmc_migration_snapshot.json.gz ]; then
+        echo "[LMC] Fresh database detected — automatically importing full LMC migration snapshot into PostgreSQL..."
+        php artisan lmc:restore-snapshot --force --ansi
+    else
+        php -r '
+        require "/var/www/html/vendor/autoload.php";
+        $app = require "/var/www/html/bootstrap/app.php";
+        $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+        try {
+            if (\App\Models\User::count() === 0) {
+                \App\Models\User::create([
+                    "name" => "Super Administrator",
+                    "email" => "superadmin@lmc.local",
+                    "password" => \Illuminate\Support\Facades\Hash::make("password"),
+                    "role" => "super_admin",
+                    "is_active" => true,
+                ]);
+                echo "[LMC] Default admin created (superadmin@lmc.local).\n";
+            }
+        } catch (Throwable $e) {}
+        '
+    fi
+fi
 
 # 7. Optimize Laravel caches for production speed
 php artisan optimize:clear >/dev/null 2>&1 || true

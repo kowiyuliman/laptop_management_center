@@ -17,7 +17,8 @@ class ReportController extends Controller
         $query = AuditLog::with('user');
 
         if ($action = $request->input('action')) {
-            $query->where('action', 'like', "%{$action}%");
+            $likeOp = \Illuminate\Support\Facades\DB::connection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
+            $query->where('action', $likeOp, "%{$action}%");
         }
 
         $logs = $query->orderBy('id', 'desc')->paginate(30)->withQueryString();

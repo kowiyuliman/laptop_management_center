@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Device;
 use App\Models\DeviceGroup;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class DeviceController extends Controller
 {
@@ -12,13 +13,16 @@ class DeviceController extends Controller
     {
         $query = Device::with(['groups', 'wallpaperState', 'powerState']);
 
+        $driver = DB::connection()->getDriverName();
+        $likeOp = $driver === 'pgsql' ? 'ilike' : 'like';
+
         // Search
         if ($search = $request->input('search')) {
-            $query->where(function ($q) use ($search) {
-                $q->where('hostname', 'like', "%{$search}%")
-                  ->orWhere('ip_address', 'like', "%{$search}%")
-                  ->orWhere('mac_address', 'like', "%{$search}%")
-                  ->orWhere('mesh_device_id', 'like', "%{$search}%");
+            $query->where(function ($q) use ($search, $likeOp) {
+                $q->where('hostname', $likeOp, "%{$search}%")
+                  ->orWhere('ip_address', $likeOp, "%{$search}%")
+                  ->orWhere('mac_address', $likeOp, "%{$search}%")
+                  ->orWhere('mesh_device_id', $likeOp, "%{$search}%");
             });
         }
 
@@ -36,12 +40,12 @@ class DeviceController extends Controller
 
         // Specific IP Filter
         if ($ip = $request->input('ip')) {
-            $query->where('ip_address', 'like', "%{$ip}%");
+            $query->where('ip_address', $likeOp, "%{$ip}%");
         }
 
         // Specific MAC Address Filter
         if ($mac = $request->input('mac')) {
-            $query->where('mac_address', 'like', "%{$mac}%");
+            $query->where('mac_address', $likeOp, "%{$mac}%");
         }
 
         // Connection Status Filter
@@ -61,7 +65,13 @@ class DeviceController extends Controller
         // Sort by IP or hostname
         $sort = $request->input('sort', 'hostname');
         if ($sort === 'ip') {
-            $query->orderByRaw('INET_ATON(ip_address) ASC');
+            if ($driver === 'pgsql') {
+                $query->orderByRaw("CASE WHEN ip_address ~ '^[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+$' THEN CAST(ip_address AS inet) ELSE NULL END ASC NULLS LAST");
+            } elseif (in_array($driver, ['mysql', 'mariadb'], true)) {
+                $query->orderByRaw('INET_ATON(ip_address) ASC');
+            } else {
+                $query->orderBy('ip_address', 'asc');
+            }
         } elseif ($sort === 'last_seen') {
             $query->orderBy('last_seen_at', 'desc');
         } else {
