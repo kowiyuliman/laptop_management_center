@@ -21,7 +21,6 @@
 /vendor
 /*.sql
 /*.sql.gz
-/docker/mysql/initdb/*.sql
 /docker/mysql/initdb/*.sql.gz
 Homestead.json
 Homestead.yaml

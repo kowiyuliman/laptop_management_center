@@ -6,12 +6,12 @@ Arsitektur Docker ini sudah dikonfigurasi *all-in-one* siap produksi untuk **LMC
 
 ---
 
-## 1. Persiapan Data dari Laptop Lama (Opsional jika Migrasi Data Lama)
-Jika Anda ingin membawa seluruh histori laptop, user, wallpaper, dan grafik kepatuhan dari laptop lama:
-1. **Export Database Lama** ke file `.sql` (misalnya `lmc_db.sql`).
-2. **Salin Folder Wallpaper & Installer**:
-   Salin isi folder `storage/app/private/wallpapers/` dan `storage/app/public/` dari laptop lama ke folder yang sama di server `192.168.200.8`.
-3. **Catat `APP_KEY`** dari file `.env` di laptop lama.
+## 1. Data & Wallpaper Sudah Terbawa Otomatis di Repository
+Repository private ini sudah menyertakan langsung:
+- **Backup Database Lengkap**: `docker/mysql/initdb/01-lmc_db.sql` *(otomatis di-import ke MariaDB 11.4 saat container pertama kali dinyalakan)*.
+- **Seluruh Aset Gambar Wallpaper**: `storage/app/private/wallpapers/`.
+
+Anda hanya perlu mencatat nilai `APP_KEY` dari file `.env` di laptop lama agar cocok dengan data lama.
 
 ---
 
