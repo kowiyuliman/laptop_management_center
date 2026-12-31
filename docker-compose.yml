@@ -32,7 +32,7 @@ services:
       - lmc-net
 
   db:
-    image: mariadb:10.11
+    image: mariadb:11.4
     container_name: lmc-db
     restart: unless-stopped
     command:

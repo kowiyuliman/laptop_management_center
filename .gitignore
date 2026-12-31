@@ -19,6 +19,8 @@
 /storage/*.key
 /storage/pail
 /vendor
+/*.sql
+/*.sql.gz
 /docker/mysql/initdb/*.sql
 /docker/mysql/initdb/*.sql.gz
 Homestead.json
